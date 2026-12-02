@@ -107,6 +107,7 @@ import { abreConversa, conversaAbertaEm } from './memoria-conversa.js';
 import {
   chaveDaSessao,
   algumaPastaEmObservacao,
+  capturaDeDmLigada,
   emObservacao,
   soFalaDaClinica,
   podeMostrarPresenca,
@@ -1839,7 +1840,14 @@ async function main(): Promise<void> {
     try {
       const aviso = avisoDeCapturaParada({
         agora: Date.now(),
-        observando: algumaPastaEmObservacao(),
+        // ⚠️ A pergunta é se a CAPTURA está ligada (DM_OBSERVACAO_FOLDER),
+        // não se alguma pasta está na trava de egresso (OBSERVACAO_FOLDERS).
+        // Ver `capturaDeDmLigada` — a troca gerou 14 dias de alarme falso.
+        observando: capturaDeDmLigada(
+          process.env.DM_OBSERVACAO_FOLDER ||
+            readEnvFile(['DM_OBSERVACAO_FOLDER']).DM_OBSERVACAO_FOLDER ||
+            '',
+        ),
         noExpediente: dentroDoExpediente(),
         estado: vigia,
       });

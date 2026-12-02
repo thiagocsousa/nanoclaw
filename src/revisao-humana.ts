@@ -556,6 +556,32 @@ export function podeEntregar(opts: {
 }
 
 /** Alguma pasta está em observação neste momento? */
+/**
+ * A CAPTURA de DM de paciente está ligada?
+ *
+ * ⛔ NÃO CONFUNDIR COM `algumaPastaEmObservacao()`. São duas envs e duas
+ * perguntas diferentes, e trocá-las já custou caro:
+ *
+ *   OBSERVACAO_FOLDERS     → pastas cuja RESPOSTA não é entregue ao paciente.
+ *                            É a trava de segurança.
+ *   DM_OBSERVACAO_FOLDER   → a pasta onde DM de paciente VIRA TURNO.
+ *                            É o interruptor da captura.
+ *
+ * Em 18/11/2026 a Lara foi pausada comentando só `DM_OBSERVACAO_FOLDER`, e
+ * `OBSERVACAO_FOLDERS` ficou intacta de propósito. A vigia da captura
+ * perguntava pela segunda env e concluía que a observação estava ligada. Em
+ * 02/12 ela avisou "nenhuma mensagem de paciente há 20365 min" — 14,1 dias,
+ * exatamente o tempo desde a pausa. Alarme correto sobre um fato real,
+ * respondendo à pergunta errada.
+ *
+ * Alarme falso é pior que alarme nenhum: ensina a ignorar o verdadeiro.
+ *
+ * Recebe o valor BRUTO da env para continuar pura e testável.
+ */
+export function capturaDeDmLigada(bruto: string): boolean {
+  return pastaDeObservacaoDeDm(bruto).folder !== '';
+}
+
 export function algumaPastaEmObservacao(): boolean {
   return OBSERVACAO.size > 0;
 }
