@@ -37,7 +37,7 @@ TEMPLATE = (
     "Olá, *{primeiro_nome}*! 🎉\n\n"
     "Em nome da equipe da *Dra. Marina Costa*, desejamos um "
     "feliz aniversário.\n\n"
-    "Que seja um ano de muita saúde para você e para quem está perto.\n\n"
+    "Que seja um ano de muita saúde, paz e felicidades para você.\n\n"
     "_Lumis Oftalmologia_"
 )
 
