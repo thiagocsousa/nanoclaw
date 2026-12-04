@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 from nome_paciente import primeiro_nome
+from clinica import assinatura
 
 IPC_MESSAGES_DIR = Path("/workspace/ipc/messages")
 
@@ -27,9 +28,8 @@ TEMPLATE = (
     "*{dia_semana}, {data}*, às *{hora}*.\n\n"
     "Podemos confirmar sua presença? Responda *SIM* para confirmar ou "
     "*NÃO* caso precise remarcar.\n\n"
-    "Qualquer dúvida, estamos à disposição. Até lá!\n"
-    "_Clínica Dra. Marina Costa_"
-)
+    "Qualquer dúvida, estamos à disposição. Até lá!\n\n"
+) + assinatura()
 
 
 def rand_id(n=6):

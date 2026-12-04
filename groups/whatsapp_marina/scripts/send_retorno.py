@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from nome_paciente import primeiro_nome
+from clinica import assinatura
 
 
 def main():
@@ -30,7 +31,8 @@ def main():
         f"A saúde ocular precisa de atenção contínua — o acompanhamento anual é essencial para "
         f"identificar precocemente condições como glaucoma, catarata e outras alterações que muitas "
         f"vezes não apresentam sintomas no início.\n"
-        f"Sua visão merece cuidado. Gostaria de agendar uma consulta de retorno com a Dra. Marina Costa?"
+        f"Sua visão merece cuidado. Gostaria de agendar uma consulta de retorno com a Dra. Marina Costa?\n\n"
+        + assinatura()
     )
 
     messages_dir = Path("/workspace/ipc/messages")

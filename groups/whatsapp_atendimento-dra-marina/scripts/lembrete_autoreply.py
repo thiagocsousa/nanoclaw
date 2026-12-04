@@ -20,6 +20,7 @@ import string
 import unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from clinica import assinatura
 
 GROUP = os.environ.get("NANOCLAW_GROUP_DIR", "/workspace/group")
 MANIFEST_ULTIMO = Path(GROUP) / "lembrete_manifest_ultimo.json"
@@ -39,12 +40,11 @@ NAO = ("nao", "remarcar", "remarca", "cancelar", "cancela", "desmarcar",
 MSG_SIM = (
     "Perfeito, obrigado por confirmar! Sua consulta está confirmada — é um "
     "horário reservado especialmente para você. Até lá!\n\n"
-    "_Clínica Dra. Marina Costa_"
-)
+) + assinatura()
 MSG_OUTRO = (
     "Obrigado pelo retorno! Nossa secretaria vai entrar em contato com você "
-    "em breve.\n\n_Clínica Dra. Marina Costa_"
-)
+    "em breve.\n\n"
+) + assinatura()
 
 
 def rand_id(n=6):

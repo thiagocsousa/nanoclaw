@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from nome_paciente import primeiro_nome
+from clinica import assinatura
 
 
 def main():
@@ -29,7 +30,8 @@ def main():
         f"Se tiver um tempinho livre, poderia deixar uma avaliação no Google sobre a sua experiência? "
         f"Ela é importante para ajudar outras pessoas a encontrarem a nossa clínica. "
         f"Leva menos de 1 minuto 👇\n"
-        f"https://g.page/r/CdVKgz3jItQ7EBE/review"
+        f"https://g.page/r/CdVKgz3jItQ7EBE/review\n\n"
+        + assinatura()
     )
 
     messages_dir = Path("/workspace/ipc/messages")

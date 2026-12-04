@@ -18,11 +18,23 @@ import { describe, expect, it } from 'vitest';
  * atualizada e outra não é o paciente de um pipeline sendo lembrado e o de
  * outro não, sem nada explodir.
  */
-describe('cnn.py: as cópias entre grupos são idênticas', () => {
+/**
+ * Os arquivos que são copiados entre pastas de grupo. A lista cresce quando um
+ * módulo passa a ser usado por mais de um grupo — e cada item que entra aqui
+ * ganha a mesma proteção sem precisar de um teste novo.
+ *
+ * `clinica.py` entrou em 04/12/2026: ele guarda a assinatura que vai a
+ * paciente (`*Equipe <médico>*` + `_Lumis Oftalmologia_`). Uma cópia dizendo
+ * "Lumis" e outra dizendo "Clínica Dra. Marina Costa" é o paciente recebendo
+ * duas marcas do mesmo número — que é exatamente o que motivou centralizar.
+ */
+const COMPARTILHADOS = ['cnn.py', 'clinica.py'];
+
+describe.each(COMPARTILHADOS)('%s: as cópias entre grupos são idênticas', (arquivo) => {
   const raiz = path.join(process.cwd(), 'groups');
   const copias = fs
     .readdirSync(raiz)
-    .map((g) => path.join(raiz, g, 'scripts', 'cnn.py'))
+    .map((g) => path.join(raiz, g, 'scripts', arquivo))
     .filter((p) => fs.existsSync(p));
 
   it('existe pelo menos uma', () => {

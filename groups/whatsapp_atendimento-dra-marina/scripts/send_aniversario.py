@@ -24,6 +24,7 @@ import time
 from pathlib import Path
 
 from nome_paciente import primeiro_nome
+from clinica import assinatura
 
 IPC_MESSAGES_DIR = Path("/workspace/ipc/messages")
 
@@ -37,9 +38,9 @@ TEMPLATE = (
     "Olá, *{primeiro_nome}*! 🎉\n\n"
     "Em nome da equipe da *Dra. Marina Costa*, desejamos um "
     "feliz aniversário.\n\n"
-    "Que seja um ano de muita saúde, paz e felicidades para você.\n\n"
-    "_Lumis Oftalmologia_"
-)
+    "Que o início desse novo ciclo seja recheado com muita saúde, "
+    "paz e felicidades para você!\n\n"
+) + assinatura()
 
 
 def rand_id(n=6):

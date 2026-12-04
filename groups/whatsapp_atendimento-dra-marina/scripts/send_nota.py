@@ -15,6 +15,7 @@ import time
 import random
 import string
 from pathlib import Path
+from clinica import assinatura
 
 from nome_paciente import primeiro_nome
 
@@ -27,8 +28,8 @@ MSG = (
     "Segue em anexo a Nota Fiscal referente ao seu serviço oftalmológico na "
     "Clínica Dra. Marina Costa.\n\n"
     "Permanecemos à disposição caso necessite de qualquer esclarecimento.\n\n"
-    "Atenciosamente,\n*Equipe da Clínica Dra. Marina Costa*"
-)
+    "Atenciosamente,\n"
+) + assinatura()
 
 # Entrega por LINK, quando a nota é do Padrão Nacional (DPS).
 #
@@ -51,7 +52,8 @@ MSG_LINK = (
     + CONSULTA_NACIONAL
     + "\n\nE informe a chave de acesso:\n{chave}\n\n"
     "Permanecemos à disposição caso necessite de qualquer esclarecimento.\n\n"
-    "Atenciosamente,\n*Equipe da Clínica Dra. Marina Costa*"
+    "Atenciosamente,\n"
+    + assinatura()
 )
 
 
