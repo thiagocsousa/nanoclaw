@@ -27,12 +27,18 @@ from nome_paciente import primeiro_nome
 
 IPC_MESSAGES_DIR = Path("/workspace/ipc/messages")
 
+# ⚠️ A ASSINATURA AQUI É DIFERENTE DOS OUTROS TEMPLATES, e foi pedida assim
+# pelo Thiago em 04/12/2026. Os outros quatro textos que saem deste mesmo
+# número (lembrete, auto-resposta, nota) assinam "Clínica Dra. Marina Costa".
+# Este assina "Lumis Oftalmologia". Se for rebrand, os outros quatro precisam
+# mudar junto — paciente recebendo dois nomes do mesmo número é confusão que
+# parece golpe.
 TEMPLATE = (
     "Olá, *{primeiro_nome}*! 🎉\n\n"
-    "A equipe da *Clínica Dra. Marina Costa* passa para desejar um "
+    "A equipe da *Dra. Marina Costa* passa para desejar um "
     "feliz aniversário.\n\n"
     "Que seja um ano de muita saúde para você e para quem está perto.\n\n"
-    "_Clínica Dra. Marina Costa_"
+    "_Lumis Oftalmologia_"
 )
 
 

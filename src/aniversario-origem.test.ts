@@ -15,14 +15,16 @@ describe('origem da felicitação de aniversário', () => {
   // acrescentar uma origem nova sem passar por aqui, este teste cai e a
   // revisão acontece. Mensagem a paciente não pode entrar por descuido.
   it('a allowlist continua sendo exatamente estas seis origens', () => {
-    expect([...DM_ALLOWED_ORIGINS].sort()).toEqual([
-      'lembrete_autoreply',
-      'send_aniversario',
-      'send_nota',
-      'send_reminder',
-      'send_retorno',
-      'send_avaliacao',
-    ].sort());
+    expect([...DM_ALLOWED_ORIGINS].sort()).toEqual(
+      [
+        'lembrete_autoreply',
+        'send_aniversario',
+        'send_nota',
+        'send_reminder',
+        'send_retorno',
+        'send_avaliacao',
+      ].sort(),
+    );
   });
 
   it('qualquer outra origem continua bloqueada', () => {
