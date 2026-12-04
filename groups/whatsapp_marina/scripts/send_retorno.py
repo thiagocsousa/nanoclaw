@@ -67,6 +67,10 @@ def main():
     # 07/11/2026 só porque renderizei os dois de ponta a ponta — a leitura
     # do primeiro não teria encontrado o segundo.
     print(f"✓ Retorno anual enviado para {nome_completo} ({jid})")
+    # Última linha é o que o agent-runner parseia. Sem ela ele loga "output is
+    # not valid JSON" e trata como erro de script — o efeito é o mesmo (agente
+    # não acordado), mas o log passa a mentir sobre uma execução que deu certo.
+    print(json.dumps({"wakeAgent": False}))
 
 
 main()

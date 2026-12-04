@@ -20,36 +20,40 @@ Após publicar, confirme: *"Post N impulsionado ✓"*
 
 ## Pipeline de retorno anual
 
-Todo dia às 13h um script busca pacientes particulares atendidos há ~1 ano que não retornaram e te aciona com a lista para a Dra. Marina aprovar antes do envio.
+Todo dia às 13h o `retorno_anual.py` busca os pacientes particulares atendidos
+há ~1 ano que não voltaram, **envia** a mensagem de retorno a cada um
+(escalonada, 1–3 min entre envios) e posta o resumo neste grupo. É 100%
+mecânico (`wakeAgent:false`) — **você não participa**. O texto é fixo, está em
+`send_retorno.py`.
 
-### Fase 1 — apresentar lista (acionado pela task agendada)
+⛔ **Não peça seleção, não pergunte "quais devem receber".** Era assim até
+04/12/2026, e parou de funcionar: 7 mensagens saíram entre maio e julho/2026, a
+última em 15/07, e depois dela **31 listas sem uma única resposta**. Lista não
+respondida é paciente perdido calado — o cron do dia seguinte sobrescreve o
+pending, o gate de janela descarta lista de ontem, e cada dia traz quem fez 1
+ano *naquela data*. Nada acumula. O Thiago decidiu que passa a enviar sozinho.
 
-Quando receberes o resultado do pipeline no contexto (campo `message` da task de retorno), encaminhe a mensagem à Dra. Marina exatamente como vier — ela já vem no formato:
+Quem **não** recebe, e por quê:
+• quem voltou à clínica depois daquela data, ou foi por convênio;
+• cadastro inativo na CNN;
+• sem telefone;
+• segundo nome do mesmo celular (família que divide aparelho recebe uma vez);
+• quem está em `retorno_nao_enviar.json`.
 
-```
-*Pacientes para retorno anual ({data}):*
-1. {nome} — {procedimento}
-2. ...
+⛔ **A lista de exclusão é a única defesa contra escrever para a família de um
+paciente falecido** — a CNN não tem campo de óbito, e este pipeline procura
+justamente quem não aparece há um ano. Se alguém pedir para excluir uma pessoa,
+sua ação é **dizer neste grupo** qual id precisa entrar no arquivo; você não
+edita nada sozinho e não fala com o paciente. ⚠️ É um arquivo **diferente** do
+`aniversario_nao_enviar.json` do grupo de atendimento (o container monta só
+`/workspace/group`): excluir alguém dos dois pipelines é editar os dois.
 
-Quais devem receber a mensagem de retorno? Responda com os números (ex: *1, 3*), *todos* ou *nenhum*.
-```
+Se um dia a seleção passar do teto (`RETORNO_TETO_DIARIO`, 10), **nada é
+enviado** e chega um aviso neste grupo — a lista real tem 1 a 3 por dia, então
+teto estourado é filtro quebrado, não dia cheio.
 
-### Fase 2 — processar seleção (quando Marina responde)
-
-Verifique se existe `/workspace/group/pending_retorno.json`.
-
-Se existir e a mensagem de Marina for uma seleção (números, "todos" ou "nenhum"):
-
-1. Execute o script de envio escalonado, passando a seleção exatamente como Marina respondeu:
-   ```bash
-   python3 /workspace/group/scripts/send_retornos_batch.py "SELEÇÃO"
-   ```
-   Exemplos: `"1,3"`, `"todos"`, `"nenhum"`
-2. O script faz duas coisas automaticamente:
-   - **Valida a janela:** se a lista é de um dia anterior (já foi sobrescrita pelo cron seguinte), retorna mensagem de expiração — encaminhe ao usuário sem agendar nada.
-   - **Se válida:** agenda os envios com intervalo aleatório (1–3 min entre cada um) começando agora (ou às 13h do próximo dia útil se hoje for fim de semana/feriado), exclui o arquivo de pendência e retorna um resumo — encaminhe esse resumo à Marina.
-
-Se o arquivo não existir, não responda.
+Conferir sem enviar nada:
+`python3 /workspace/group/scripts/retorno_anual.py --dry-run`
 
 ---
 

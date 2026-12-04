@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
 """
-Agenda envio escalonado das mensagens de retorno anual após aprovação da Marina.
+Agenda o envio escalonado das mensagens de retorno anual.
 Lê pending_retorno.json, valida a janela (hoje), aplica a seleção e cria uma
 task IPC 'once' por paciente com delay aleatório (60-180s) entre envios.
 Uso: python3 send_retornos_batch.py "1,3,5" | "todos" | "nenhum"
+
+⛔ QUEM CHAMA ISTO, desde 04/12/2026, é o próprio `retorno_anual.py`, com
+"todos" — e as travas que decidem quem entra na lista moram LÁ (exclusão,
+inativo, um por aparelho, teto diário), não aqui. Este script agenda o que
+recebe. Antes dessa data ele era o passo manual depois de "quais devem
+receber?" no grupo: rodou em maio–julho/2026 (7 envios, o último em 15/07) e
+nunca mais — 31 listas sem resposta depois disso. A seleção por números
+continua valendo para uso à mão; o caminho normal não passa mais por gente.
 """
 
 import json
@@ -58,14 +66,23 @@ def is_business_day(d: date) -> bool:
 
 
 def get_base_send_time(now_local: datetime) -> datetime:
-    """Now if today is a business day; else 13:00 of next business day."""
+    """Agora, se hoje é dia útil; senão ~13h do próximo dia útil.
+
+    ⚠️ O "~" importa. O coletor roda TODO dia, inclusive fim de semana, e
+    sábado e domingo caem os dois na mesma segunda — com hora cravada, as duas
+    primeiras mensagens sairiam no mesmo segundo, que é exatamente a cara de
+    disparo de lista que o escalonamento existe para evitar. Meia hora de
+    jitter separa as duas fileiras.
+    """
     d = now_local.date()
     if is_business_day(d):
         return now_local
     d += timedelta(days=1)
     while not is_business_day(d):
         d += timedelta(days=1)
-    return datetime(d.year, d.month, d.day, 13, 0, 0, tzinfo=now_local.tzinfo)
+    return datetime(d.year, d.month, d.day, 13, 0, 0,
+                    tzinfo=now_local.tzinfo) + timedelta(
+                        seconds=random.randint(0, 1800))
 
 
 def rand_id(n=6):
