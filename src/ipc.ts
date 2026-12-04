@@ -68,6 +68,13 @@ export const DM_ALLOWED_ORIGINS = new Set([
   // diferente — mover o script de pasta deixa de quebrá-los.
   'send_avaliacao', // pedido de avaliação no Google (template fixo)
   'send_retorno', // lembrete de 1 ano de consulta (template fixo)
+  // Felicitação de aniversário (template fixo, sem chamada para ação).
+  // ⚠️ Esta é a primeira origem cuja lista de destinatários NÃO nasce de um
+  // atendimento marcado: ela vem de uma consulta por data de nascimento. Quem
+  // decide quem recebe é `aniversario_coletar.py`, e as travas dele (maior de
+  // idade, atendimento recente, um envio por aparelho, lista de exclusão
+  // mantida à mão) são parte da autorização, não um detalhe do script.
+  'send_aniversario',
 ]);
 
 function patientDmBlocked(

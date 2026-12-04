@@ -29,6 +29,17 @@ export const JANELA_DO_PIPELINE: Record<string, number> = {
    * o pipeline existe para gerar. Só o "ok"/"obrigado" imediato é suprimido.
    */
   send_retorno: 30 * 60 * 1000,
+  /**
+   * A felicitação de aniversário não pede nada: o "obrigado" vem nos minutos
+   * seguintes ou não vem. Mesmo perfil da nota e da avaliação.
+   *
+   * ⚠️ Esta entrada só existe porque a trava estrutural de
+   * `resposta-pipeline.test.ts` cobrou: toda origem da `DM_ALLOWED_ORIGINS`
+   * precisa de janela. Autorizar um pipeline a falar com paciente e esquecer
+   * a janela faz cada "obrigada!" acordar a Lara — foi o ruído de 22/10/2026,
+   * 44% da fila daquele dia.
+   */
+  send_aniversario: 2 * 3600 * 1000,
 };
 
 /**

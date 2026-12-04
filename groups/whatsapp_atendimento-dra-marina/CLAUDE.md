@@ -142,6 +142,26 @@ cancelar a partir de uma classificação de texto livre perde a vaga e o pacient
 quando ela erra, e ela erra com "não sei ainda" e "não posso de manhã". A lista
 🔄 existe justamente para a recepção cancelar à mão.
 
+## Felicitação de aniversário
+
+Todo dia um script (`aniversario_coletar.py`) busca os aniversariantes na
+Clínica nas Nuvens, aplica as travas, agenda os envios escalonados e posta o
+resumo **neste grupo**. É 100% mecânico (`wakeAgent:false`) — **você não
+participa**. O texto é fixo, está em `send_aniversario.py`, e não tem chamada
+para ação (publicidade médica tem regra do CFM).
+
+Quem **não** recebe, e por quê:
+• menores de 18 — o celular cadastrado é do responsável;
+• quem não tem atendimento nos últimos 2 anos;
+• inativos e sem telefone;
+• segundo nome do mesmo celular (família que divide aparelho recebe uma vez);
+• quem está em `aniversario_nao_enviar.json`.
+
+⛔ **A lista de exclusão é a única defesa contra mandar parabéns para a família
+de um paciente falecido** — a CNN não tem campo de óbito. Se alguém no grupo
+pedir para excluir uma pessoa, sua ação é **dizer neste grupo** qual id precisa
+entrar no arquivo; você não edita nada sozinho e não fala com o paciente.
+
 ## Monitor de tempo de resposta (SLA)
 
 O core registra passivamente as conversas 1:1 do número do atendimento nos dois
