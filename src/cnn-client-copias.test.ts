@@ -30,26 +30,29 @@ import { describe, expect, it } from 'vitest';
  */
 const COMPARTILHADOS = ['cnn.py', 'clinica.py'];
 
-describe.each(COMPARTILHADOS)('%s: as cópias entre grupos são idênticas', (arquivo) => {
-  const raiz = path.join(process.cwd(), 'groups');
-  const copias = fs
-    .readdirSync(raiz)
-    .map((g) => path.join(raiz, g, 'scripts', arquivo))
-    .filter((p) => fs.existsSync(p));
+describe.each(COMPARTILHADOS)(
+  '%s: as cópias entre grupos são idênticas',
+  (arquivo) => {
+    const raiz = path.join(process.cwd(), 'groups');
+    const copias = fs
+      .readdirSync(raiz)
+      .map((g) => path.join(raiz, g, 'scripts', arquivo))
+      .filter((p) => fs.existsSync(p));
 
-  it('existe pelo menos uma', () => {
-    expect(copias.length).toBeGreaterThan(0);
-  });
+    it('existe pelo menos uma', () => {
+      expect(copias.length).toBeGreaterThan(0);
+    });
 
-  it('todas têm exatamente o mesmo conteúdo', () => {
-    const porConteudo = new Map<string, string[]>();
-    for (const c of copias) {
-      const texto = fs.readFileSync(c, 'utf-8');
-      const grupo = path.relative(raiz, c);
-      porConteudo.set(texto, [...(porConteudo.get(texto) ?? []), grupo]);
-    }
-    // Uma única entrada = todas iguais. Mais de uma = divergiram, e a mensagem
-    // mostra quais pastas estão em cada versão.
-    expect([...porConteudo.values()]).toHaveLength(1);
-  });
-});
+    it('todas têm exatamente o mesmo conteúdo', () => {
+      const porConteudo = new Map<string, string[]>();
+      for (const c of copias) {
+        const texto = fs.readFileSync(c, 'utf-8');
+        const grupo = path.relative(raiz, c);
+        porConteudo.set(texto, [...(porConteudo.get(texto) ?? []), grupo]);
+      }
+      // Uma única entrada = todas iguais. Mais de uma = divergiram, e a mensagem
+      // mostra quais pastas estão em cada versão.
+      expect([...porConteudo.values()]).toHaveLength(1);
+    });
+  },
+);

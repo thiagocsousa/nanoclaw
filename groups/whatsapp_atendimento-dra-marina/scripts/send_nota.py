@@ -26,7 +26,7 @@ IPC_MESSAGES_DIR = Path("/workspace/ipc/messages")
 MSG = (
     "Olá, sr(a) {nome}!\n\n"
     "Segue em anexo a Nota Fiscal referente ao seu serviço oftalmológico na "
-    "Clínica Dra. Marina Costa.\n\n"
+    "Lumis Oftalmologia.\n\n"
     "Permanecemos à disposição caso necessite de qualquer esclarecimento.\n\n"
     "Atenciosamente,\n"
 ) + assinatura()
@@ -46,7 +46,7 @@ CONSULTA_NACIONAL = "https://www.nfse.gov.br/consultapublica"
 
 MSG_LINK = (
     "Olá, sr(a) {nome}!\n\n"
-    "Sua Nota Fiscal referente ao atendimento na Clínica Dra. Marina Costa já "
+    "Sua Nota Fiscal referente ao atendimento na Lumis Oftalmologia já "
     "está emitida.\n\n"
     "Para consultar e baixar, acesse:\n"
     + CONSULTA_NACIONAL
