@@ -35,7 +35,7 @@ IPC_MESSAGES_DIR = Path("/workspace/ipc/messages")
 # parece golpe.
 TEMPLATE = (
     "Olá, *{primeiro_nome}*! 🎉\n\n"
-    "A equipe da *Dra. Marina Costa* passa para desejar um "
+    "Em nome da equipe da *Dra. Marina Costa*, desejamos um "
     "feliz aniversário.\n\n"
     "Que seja um ano de muita saúde para você e para quem está perto.\n\n"
     "_Lumis Oftalmologia_"
