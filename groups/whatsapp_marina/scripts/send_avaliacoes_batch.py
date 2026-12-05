@@ -1,8 +1,23 @@
 #!/usr/bin/env python3
 """
-Agenda envio escalonado de mensagens de avaliação.
+Agenda envio escalonado de mensagens de avaliação, depois que a Marina escolhe.
 Cria uma task IPC 'once' por paciente com delay aleatório (60-180s) entre cada envio.
 Uso: python3 send_avaliacoes_batch.py "1,3,5" | "todos" | "nenhum"
+
+⛔ A JANELA MUDOU EM 05/12/2026, e era ela que matava o pipeline. O gate antigo
+comparava a HORA: `now.hour - hour_captured > 2` descartava. Com seis listas
+por dia, cada uma sobrescrevendo a anterior, responder a lista das 14h depois
+das 16h já era tarde — e os pacientes dela ficavam marcados como apresentados,
+logo não voltavam. 44 envios em maio–outubro e zero depois.
+
+Agora é uma lista por dia e o que vale é a IDADE da captura: até 20h, o que dá
+à Marina a noite e a manhã seguinte. (Ela respondia em minutos quando
+respondia; o problema nunca foi o tamanho da janela, foi a lista ter sido
+substituída embaixo dela.)
+
+⚠️ E o envio passa pelo `janela_envio`: um "1,3" respondido às 23h ou às 6h não
+pode virar mensagem a paciente naquela hora. Antes agendava de `now`, sempre —
+só não aparecia porque a lista nunca sobrevivia até fora do expediente.
 """
 
 import json
@@ -11,13 +26,17 @@ import random
 import string
 import sys
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
+
+from janela_envio import TZ_OFFSET, horario_civil_de_envio
 
 PENDING_FILE = Path("/workspace/group/pending_avaliacao.json")
 IPC_TASKS_DIR = Path("/workspace/ipc/tasks")
 
-TZ_OFFSET = timezone(timedelta(hours=-3))  # America/Fortaleza
+# Até quando a lista do dia aceita resposta. 20h cobre a noite e a manhã
+# seguinte; depois disso os pacientes são de anteontem e a lista é outra.
+VALIDADE_S = 20 * 3600
 
 
 def rand_id(n=6):
@@ -51,20 +70,18 @@ def main():
     chat_jid = os.environ.get("NANOCLAW_CHAT_JID", "")
     group_folder = os.environ.get("NANOCLAW_GROUP_FOLDER", "whatsapp_marina")
 
-    # Gate de janela: a lista vista pela Marina precisa ser de até 2h atrás
-    # (cobre resposta dentro do intervalo de 2h entre crons). Se o cron seguinte
-    # sobrescreveu o pending com outra janela, ou se ela demorou demais, descarta.
-    hour_captured = pending.get("hour_captured")
-    if hour_captured is not None:
-        now_local_hour = datetime.now(TZ_OFFSET).hour
-        diff = now_local_hour - hour_captured
-        if diff < 0 or diff > 2:
-            janela = pending.get("janela", f"{hour_captured:02d}h")
-            print(
-                f"⚠️ Lista da janela *{janela}* expirou (agora são {now_local_hour:02d}h). "
-                f"Aguarde a próxima atualização."
-            )
-            return
+    # Gate de janela pela IDADE da captura, não pela hora do relógio: a
+    # comparação antiga (`now.hour - hour_captured`) não atravessa meia-noite e
+    # tinha granularidade de hora. `timestamp` existe nos pendings antigos e
+    # novos, então isto também recusa um pending de formato velho que tenha
+    # sobrado do deploy.
+    idade = time.time() - (pending.get("timestamp") or 0)
+    if idade > VALIDADE_S:
+        print(
+            f"⚠️ A lista de *{data_dia}* já expirou "
+            f"({int(idade // 3600)}h desde a captura). Aguarde a lista de hoje."
+        )
+        return
 
     if selecao == "nenhum":
         PENDING_FILE.unlink()
@@ -91,7 +108,7 @@ def main():
             print(f"Sem telefone: {', '.join(p['nome'] for p in sem_tel)}")
         return
 
-    now_local = datetime.now(TZ_OFFSET)
+    base = horario_civil_de_envio(datetime.now(TZ_OFFSET))
     accumulated = timedelta(0)
     agendados = []
 
@@ -99,7 +116,7 @@ def main():
         if i > 0:
             accumulated += timedelta(seconds=random.randint(60, 180))
 
-        send_at = now_local + accumulated
+        send_at = base + accumulated
         send_at_str = send_at.strftime("%Y-%m-%dT%H:%M:%S")  # local, sem Z
 
         script = (
@@ -120,13 +137,11 @@ def main():
             "timestamp": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S.000Z"),
         })
 
-        agendados.append((paciente["nome"], send_at.strftime("%H:%M")))
+        agendados.append((paciente["nome"], send_at.strftime("%d/%m %H:%M")))
 
     PENDING_FILE.unlink()
 
-    janela = pending.get("janela", "")
-    janela_str = f" ({janela})" if janela else ""
-    lines = [f"✅ *{len(agendados)}* avaliação(ões) agendada(s){janela_str} — {data_dia}:"]
+    lines = [f"✅ *{len(agendados)}* avaliação(ões) agendada(s) — {data_dia}:"]
     for nome, hora in agendados:
         lines.append(f"• {nome} — {hora}")
     if sem_tel:

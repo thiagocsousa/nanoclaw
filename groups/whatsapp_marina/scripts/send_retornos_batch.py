@@ -20,70 +20,22 @@ import random
 import string
 import sys
 import time
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 PENDING_FILE = Path("/workspace/group/pending_retorno.json")
 IPC_TASKS_DIR = Path("/workspace/ipc/tasks")
 
-TZ_OFFSET = timezone(timedelta(hours=-3))  # America/Fortaleza
-
-# Feriados nacionais brasileiros — fixos + móveis (2026–2027)
-FERIADOS = {
-    # 2026 — Easter: Apr 5
-    date(2026, 1, 1),
-    date(2026, 2, 16),  # Carnaval Segunda
-    date(2026, 2, 17),  # Carnaval Terça
-    date(2026, 4, 3),   # Sexta-Feira Santa
-    date(2026, 4, 21),  # Tiradentes
-    date(2026, 5, 1),   # Dia do Trabalho
-    date(2026, 6, 4),   # Corpus Christi
-    date(2026, 9, 7),   # Independência
-    date(2026, 10, 12), # Nossa Sra. Aparecida
-    date(2026, 11, 2),  # Finados
-    date(2026, 11, 15), # Proclamação da República
-    date(2026, 11, 20), # Consciência Negra
-    date(2026, 12, 25), # Natal
-    # 2027 — Easter: Mar 28
-    date(2027, 1, 1),
-    date(2027, 2, 8),
-    date(2027, 2, 9),
-    date(2027, 3, 26),
-    date(2027, 4, 21),
-    date(2027, 5, 1),
-    date(2027, 5, 27),  # Corpus Christi
-    date(2027, 9, 7),
-    date(2027, 10, 12),
-    date(2027, 11, 2),
-    date(2027, 11, 15),
-    date(2027, 11, 20),
-    date(2027, 12, 25),
-}
-
-
-def is_business_day(d: date) -> bool:
-    return d.weekday() < 5 and d not in FERIADOS
-
-
-def get_base_send_time(now_local: datetime) -> datetime:
-    """Agora, se hoje é dia útil; senão ~13h do próximo dia útil.
-
-    ⚠️ O "~" importa. O coletor roda TODO dia, inclusive fim de semana, e
-    sábado e domingo caem os dois na mesma segunda — com hora cravada, as duas
-    primeiras mensagens sairiam no mesmo segundo, que é exatamente a cara de
-    disparo de lista que o escalonamento existe para evitar. Meia hora de
-    jitter separa as duas fileiras.
-    """
-    d = now_local.date()
-    if is_business_day(d):
-        return now_local
-    d += timedelta(days=1)
-    while not is_business_day(d):
-        d += timedelta(days=1)
-    return datetime(d.year, d.month, d.day, 13, 0, 0,
-                    tzinfo=now_local.tzinfo) + timedelta(
-                        seconds=random.randint(0, 1800))
-
+# ⛔ A tabela de feriados e a regra de hora civil SAÍRAM daqui em 05/12/2026,
+# para `janela_envio.py`. Elas moravam só neste arquivo, e o
+# `send_avaliacoes_batch.py` — mesma pasta, mesmo problema — não tinha
+# nenhuma: agendava de `now`, sempre. Duas cópias na mesma pasta é o caso em
+# que duplicar não se justifica (aqui existe mount comum, logo módulo comum).
+#
+# ⚠️ Mudança de comportamento, pequena e proposital: fim de semana empurrava
+# para 13h do próximo dia útil; agora empurra para ~9h. O coletor roda às 13h
+# em dia útil, então o caminho normal é inalterado — sai na hora.
+from janela_envio import TZ_OFFSET, horario_civil_de_envio
 
 def rand_id(n=6):
     return "".join(random.choices(string.ascii_lowercase + string.digits, k=n))
@@ -153,7 +105,7 @@ def main():
         return
 
     now_local = datetime.now(TZ_OFFSET)
-    base_time = get_base_send_time(now_local)
+    base_time = horario_civil_de_envio(now_local)
     accumulated = timedelta(0)
     agendados = []
 

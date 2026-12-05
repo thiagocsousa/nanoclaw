@@ -59,40 +59,53 @@ Conferir sem enviar nada:
 
 ## Pipeline de avaliação pós-consulta
 
-Nos horários 10, 12, 14, 16, 18 e 19h (seg a sex), um script busca na Clínica nas Nuvens as consultas **atendidas hoje** (status `FINALIZADO`) que **ainda não foram apresentadas** e te aciona. Não há mais janela fixa de horário: como a recepção marca "compareceu" aos poucos, cada disparo pega quem foi marcado desde o disparo anterior (quem for marcado tarde entra no run seguinte; o run das 19h varre os retardatários do fim do dia). Exclui exames e solicitações — só consultas. O campo `janela` vem só como rótulo de hora (ex: "até 16h30").
+Uma vez por dia, no fim do expediente (19h, seg a sex), o `avaliacao_coletar.py`
+busca na Clínica nas Nuvens as consultas **atendidas hoje** (`FINALIZADO`),
+exclui exames e solicitações, e **posta a lista aqui ele mesmo**
+(`wakeAgent:false`). Você **não** monta essa lista — ela é dado conferível, e
+reescrevê-la todo dia é a chance de trocar um número.
 
-### Fase 1 — apresentar lista (acionado pela task agendada)
+A seleção é **da Dra. Marina, a dedo**. Não mude isso e não sugira enviar a
+todos: em 44 respostas ela nunca disse "todos" e disse "Nenhum" duas vezes.
+Pedir avaliação no Google a quem saiu insatisfeito é o que a escolha evita.
 
-Quando receberes dados de consultas no contexto (campos `consultas` e `janela`), envie para a Dra. Marina:
+### Sua única função aqui — processar a resposta dela
 
+Quando a mensagem dela for uma seleção (números, "todos" ou "nenhum") e existir
+`/workspace/group/pending_avaliacao.json`:
+
+```bash
+python3 /workspace/group/scripts/send_avaliacoes_batch.py "SELEÇÃO"
 ```
-*Consultas atendidas ({data}):*
-1. {nome} — {procedimento}
-2. ...
 
-Quais pacientes devem receber a mensagem de avaliação? Responda com os números (ex: *1, 3*), *todos* ou *nenhum*.
-```
+Encaminhe **a saída exata** do script. Ele valida a janela (a lista vale 20h
+desde a captura — a noite e a manhã seguinte), agenda os envios com 1–3 min
+entre cada um, respeita hora civil e dia útil (`janela_envio.py`: um "1,3"
+respondido às 23h sai às ~9h do próximo dia útil, não às 23h), apaga o pending
+e devolve o resumo.
 
-São só as consultas **novas** desde o último aviso (as já apresentadas hoje não repetem).
+⚠️ **Rode o script. Sempre.** Nunca responda "enviado" sem ter rodado — sem o
+script nada é agendado, mesmo que você diga que foi. Se ele imprimir que a
+lista expirou, repasse isso e não agende nada. Se o arquivo não existir, não
+responda.
 
-A `janela` vem no formato `09h-11h` (janela de 2h). Use exatamente esse texto na mensagem para que a Marina saiba qual lista está respondendo.
+### O que estava quebrado até 05/12/2026 (não reintroduza)
 
-### Fase 2 — processar seleção (quando Marina responde)
+Rodava **seis vezes por dia** (10,12,14,16,18,19h). Cada run sobrescrevia o
+pending do anterior, a lista valia 2h, e os pacientes apresentados ficavam
+marcados como vistos — então quem saía numa lista não respondida **não voltava**
+na seguinte. Responder a lista das 14h depois das 16h era tarde, e aqueles
+pacientes estavam perdidos. Medido: 44 envios entre maio e outubro/2026 e
+**zero** depois; a última resposta da Marina foi 06/11.
 
-Verifique se existe `/workspace/group/pending_avaliacao.json`.
+Agora, se uma lista morrer sem resposta, chega um aviso nominal antes de ela ser
+substituída — silêncio deixa de parecer sucesso.
 
-Se existir e a mensagem de Marina for uma seleção (números, "todos" ou "nenhum"):
-
-1. Execute o script de envio escalonado, passando a seleção exatamente como Marina respondeu:
-   ```bash
-   python3 /workspace/group/scripts/send_avaliacoes_batch.py "SELEÇÃO"
-   ```
-   Exemplos: `"1,3"`, `"todos"`, `"nenhum"`
-2. O script faz duas coisas automaticamente:
-   - **Valida a janela:** se a lista já passou da hora (Marina demorou mais de 1h ou um novo cron sobrescreveu), retorna mensagem de expiração — encaminhe ao usuário sem agendar nada.
-   - **Se válida:** agenda os envios com intervalo aleatório (1–3 min entre cada um), exclui o arquivo de pendência e retorna um resumo — encaminhe esse resumo à Marina.
-
-Se o arquivo não existir, não responda.
+⚠️ **Um caso segue sem explicação:** em 06/11/2026 às 13:06 ela respondeu "2"
+seis minutos depois da lista, dentro da janela, com o pending no lugar, e nada
+aconteceu — nem envio, nem uma palavra do bot. Os logs daquele mês já
+rotacionaram. Se isso repetir, o aviso de lista não respondida é o que vai
+mostrar.
 
 ---
 
