@@ -8,6 +8,7 @@ import { AvailableGroup } from './container-runner.js';
 import { createTask, deleteTask, getTaskById, updateTask } from './db.js';
 import { isValidGroupFolder } from './group-folder.js';
 import { logger } from './logger.js';
+import { parseNaiveInZone } from './timezone.js';
 import { RegisteredGroup, ResultadoDoEnvio } from './types.js';
 
 export interface IpcDeps {
@@ -483,8 +484,13 @@ export async function processTaskIpc(
           }
           nextRun = new Date(Date.now() + ms).toISOString();
         } else if (scheduleType === 'once') {
-          const date = new Date(data.schedule_value);
-          if (isNaN(date.getTime())) {
+          // ⛔ `new Date(valor)` AQUI era o bug que matou o escalonamento de
+          // TODOS os pipelines da clínica. Sem designador de fuso, o Node usa o
+          // fuso do processo, e a VM roda em UTC — então "15:04" (Teresina)
+          // virava 15:04Z, três horas no passado, e a varredura seguinte
+          // disparava a fila inteira em segundos. Ver `parseNaiveInZone`.
+          const date = parseNaiveInZone(data.schedule_value, TIMEZONE);
+          if (!date) {
             logger.warn(
               { scheduleValue: data.schedule_value },
               'Invalid timestamp',
