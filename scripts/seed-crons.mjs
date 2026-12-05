@@ -123,23 +123,53 @@ const MARINA_CRONS = [
     chat_jid: '558699635479@s.whatsapp.net',
     schedule_value: '0 13 * * *',   // 13h local (America/Fortaleza)
     context_mode: 'group',
-    script: 'python3 /workspace/group/scripts/iclinic_retorno_anual.py',
+    // ⛔ ESTE ARQUIVO É A FONTE DA VERDADE DAS CRONS, não o banco. O
+    // `deploy.sh` roda este seeder em TODO deploy e o upsert sobrescreve
+    // `script`, `prompt`, `schedule_value` e `context_mode`.
+    //
+    // Em 04/12/2026 eu troquei o nome do script direto no `scheduled_tasks`,
+    // conferi, e declarei feito. O deploy do dia seguinte reverteu — e o run
+    // das 13h teria chamado um arquivo que não existe mais, sem avisar
+    // ninguém: script inexistente é "script error", que o agent-runner trata
+    // como "não acordar o agente". Falha silenciosa, igual à que o pipeline
+    // acabou de sair.
+    script: 'python3 /workspace/group/scripts/retorno_anual.py',
     prompt: `\
-O pipeline de retorno anual acabou de rodar. Os dados estão no contexto (campo "message").
-
-Encaminhe o resultado à Dra. Marina como notificação informativa, sem pedir nenhuma ação.`,
+O retorno anual envia sozinho e NÃO te aciona (wakeAgent:false): o próprio script manda as mensagens e posta o resumo. Se este prompt chegar até você, algo saiu do script — apenas repasse o que vier no contexto, sem pedir seleção a ninguém.`,
   },
   {
     id: 'marina-avaliacao-diaria',
     group_folder: 'whatsapp_marina',
     chat_jid: '558699635479@s.whatsapp.net',
-    schedule_value: '0 10,12,14,16,18,19 * * 1-5', // 10/12/14/16/18 + varredura 19h, seg-sex, local (America/Fortaleza)
+    // ⛔ UMA vez por dia, no fim do expediente. Eram SEIS (10,12,14,16,18,19h),
+    // e isso era a doença: cada run sobrescrevia o pending do anterior, a
+    // lista valia 2h e os pacientes apresentados ficavam marcados como vistos
+    // — então quem saía numa lista não respondida não voltava na seguinte.
+    // 44 envios entre maio e outubro/2026 e zero depois.
+    //
+    // 19h e não 18h: em 02/12/2026 ainda havia paciente sendo marcado como
+    // atendido às 19h local; 18h perderia o último do dia.
+    schedule_value: '0 19 * * 1-5', // 19h seg-sex, local (America/Fortaleza)
     context_mode: 'group',
-    script: 'python3 /workspace/group/scripts/iclinic_agenda_hoje.py',
+    script: 'python3 /workspace/group/scripts/avaliacao_coletar.py',
     prompt: `\
-Você recebeu a lista de consultas atendidas na última hora pela Dra. Marina Costa (dados no contexto como JSON com chaves "consultas" e "janela").
-
-Siga as instruções da seção "Pipeline de avaliação pós-consulta" do seu CLAUDE.md para apresentar a lista à Dra. Marina e aguardar a seleção dela.`,
+A lista de avaliação é postada pelo PRÓPRIO script (wakeAgent:false) — você não monta a lista. Sua única função é: quando a Dra. Marina responder uma seleção, rodar \`send_avaliacoes_batch.py "SELEÇÃO"\` e encaminhar a saída exata dele. Nunca sugira enviar a todos: a escolha a dedo é dela.`,
+  },
+  {
+    // ⛔ Estava SÓ no banco até 05/12/2026 — criado à mão no dia em que o
+    // pipeline nasceu. O seeder não apaga linha `marina-%` que não conhece,
+    // então ele sobrevivia aos deploys; o que não sobrevivia era a
+    // reprodutibilidade: instalação nova não teria este cron, e nada no repo
+    // dizia que ele existe. O irmão dele (retorno anual) ensinou a lição pelo
+    // outro lado: eu editei o banco, o deploy reverteu, e quase deixei o run
+    // das 13h chamando um arquivo apagado.
+    id: 'marina-aniversario-diario',
+    group_folder: 'whatsapp_atendimento-dra-marina',
+    chat_jid: '120363287717747603@g.us',   // grupo Atendimento Dra Marina
+    schedule_value: '0 9 * * *',           // 9h todos os dias (America/Fortaleza)
+    context_mode: 'isolated',
+    script: 'python3 /workspace/group/scripts/aniversario_coletar.py',
+    prompt: `<internal>Felicitacao de aniversario: o script seleciona quem recebe, agenda os envios escalonados e posta o resumo no grupo. wakeAgent:false, o agente nao participa.</internal>`,
   },
   {
     id: 'marina-nfse-diaria',
