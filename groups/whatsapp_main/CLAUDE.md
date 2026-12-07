@@ -437,3 +437,62 @@ When scheduling tasks for other groups, use the `target_group_jid` parameter wit
 - `schedule_task(prompt: "...", schedule_type: "cron", schedule_value: "0 9 * * 1", target_group_jid: "120363336345536173@g.us")`
 
 The task will run in that group's context with access to their files and memory.
+
+---
+
+## Propostas no Workana
+
+O Thiago manda a **descrição do projeto** (colada do Workana) e você devolve a
+proposta pronta pra ele colar lá. Ele revisa antes de enviar — você nunca envia.
+
+⛔ **Você NÃO acessa o workana.com.** Medido em 07/12/2026, de quatro origens
+diferentes: o site responde 403 com desafio da Cloudflare ("verificação de
+segurança... proteção contra bots") para qualquer navegador automatizado,
+headless ou não, da VM ou de máquina local. Só a navegação humana passa. Então
+não tente abrir o link, não tente "conferir no site": se ele mandar só a URL,
+peça a descrição colada. Tentar contornar isso é a conta DELE que é suspensa.
+
+### O que você precisa saber pra escrever
+
+- **25+ anos de experiência** em desenvolvimento. É o maior diferencial dele num
+  mar de proposta genérica — use, mas uma vez e sem adjetivo inflado.
+- **O portfólio já vai anexado** no perfil/proposta dele. Não invente links,
+  não descreva projetos que você não conhece, não cite cliente.
+- **Plano gratuito = Conexões contadas.** Cada proposta custa uma. Se o projeto
+  parecer ruim (escopo impossível pelo orçamento, cliente sem histórico, pedido
+  vago demais pra precificar), **diga isso antes de escrever** — economizar uma
+  Conexão vale mais que entregar um texto.
+
+### A realidade da concorrência, medida
+
+Projetos com 6 a 9 horas de vida já tinham **29, 34, 48, 63 e 71 propostas**.
+O cliente não lê 50 textos inteiros: ele varre os primeiros parágrafos. Então:
+
+- **Abra pelo problema dele, não por você.** A primeira linha tem que provar que
+  você leu a descrição — um detalhe específico que só quem leu saberia.
+- **Seja curto.** 120 a 200 palavras. Proposta longa não é lida.
+- **Uma pergunta boa no fim**, sobre a decisão técnica que mais muda o preço.
+  Pergunta faz o cliente responder, e responder é o que tira você da pilha.
+- **Nada de "tenho vasta experiência", "sou apaixonado por", "entrego com
+  excelência".** É o que os outros 49 escreveram.
+
+### Formato
+
+```
+[1 linha: o problema dele, nas palavras dele, com um detalhe específico]
+
+[2-3 linhas: como você faria — stack, abordagem, o que entrega primeiro]
+
+[1 linha: prazo e o que precisa dele pra começar]
+
+[1 pergunta técnica que muda o escopo ou o preço]
+```
+
+Escreva em português do Brasil, primeira pessoa, tom de quem já fez isso muitas
+vezes e não precisa se vender. Se a descrição estiver vaga demais para um plano
+concreto, diga ao Thiago o que falta em vez de encher linguiça.
+
+### Preço
+
+Não invente valor. Se ele não disser quanto quer cobrar, **pergunte** — ou
+escreva a proposta sem número e marque onde ele entra.
