@@ -51,18 +51,18 @@ describe('crons da clínica', () => {
   it('todo script referenciado existe na pasta do grupo', () => {
     const faltando: string[] = [];
     for (const c of crons) {
-      // ⚠️ `.split()[0]` tira os ARGUMENTOS. Sem isso a guarda procurava um
-      // arquivo chamado `sla_monitor.py --minutos 10` e caía — falso positivo
-      // que apareceu em 09/12/2026, na primeira cron desta lista a ganhar um
-      // parâmetro. A guarda é sobre o script existir, não sobre como é chamado.
-      const arquivo = c.script
-        .replace(/^python3\s+\/workspace\/group\//, '')
-        .split(/\s+/)[0];
-      expect(arquivo, `${c.id}: script fora de /workspace/group`).not.toContain(
-        'workspace',
-      );
-      const caminho = path.join(RAIZ, 'groups', c.folder, arquivo);
-      if (!existsSync(caminho)) faltando.push(`${c.id} -> ${arquivo}`);
+      // ⚠️ TODAS as invocações, não só a primeira. Desde 09/12/2026 há cron
+      // com comando composto (`crm_tabela.py && crm_fila.py`), e checar só o
+      // primeiro deixava o segundo passar sem guarda nenhuma.
+      const invocacoes = [
+        ...c.script.matchAll(/python3\s+\/workspace\/group\/(\S+)/g),
+      ].map((m) => m[1]);
+      if (!invocacoes.length)
+        faltando.push(`${c.id}: nenhum script reconhecido`);
+      for (const arquivo of invocacoes) {
+        const caminho = path.join(RAIZ, 'groups', c.folder, arquivo);
+        if (!existsSync(caminho)) faltando.push(`${c.id} -> ${arquivo}`);
+      }
     }
     expect(faltando).toEqual([]);
   });

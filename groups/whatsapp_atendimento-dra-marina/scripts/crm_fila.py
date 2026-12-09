@@ -20,8 +20,12 @@ lead porque o script botou uma seta para baixo.
 
 import csv
 import json
+import os
+import random
 import re
+import string
 import sys
+import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -33,6 +37,13 @@ SLA = GRUPO / "atendimento_sla.jsonl"
 # fila de trabalho da semana (~41). Confundir os dois foi exatamente o que
 # aconteceu quando a fila só existia como saída de terminal.
 SAIDA = GRUPO / "crm_fila_viva.csv"
+# Foto de ontem, para o resumo diário falar de MUDANÇA e não de estado.
+ONTEM = GRUPO / "crm_fila_ontem.json"
+IPC_MESSAGES_DIR = Path("/workspace/ipc/messages")
+# Para onde vai o resumo. Hoje é o Thiago; mudar para o grupo do atendimento é
+# decisão dele e está pendente (mesma pendência do `sla_monitor.py`).
+FILA_JID = os.environ.get("CRM_FILA_JID", "558681512111@s.whatsapp.net")
+FILA_FOLDER = os.environ.get("CRM_FILA_FOLDER", "whatsapp_main")
 
 DIAS = 7
 
@@ -43,6 +54,87 @@ OUTRO_CONV = re.compile(r"\b(iapep|iaspi|plamta|ipmt|plante|cassi|hapvida|"
                         r"intermed|humana|bradesco|amil|sulamerica|geap|postal)\b", re.I)
 
 
+def rand_id(n=6):
+    return "".join(random.choices(string.ascii_lowercase + string.digits, k=n))
+
+
+def avisa(texto):
+    IPC_MESSAGES_DIR.mkdir(parents=True, exist_ok=True)
+    fp = IPC_MESSAGES_DIR / ("%d-%s.json" % (int(time.time() * 1000), rand_id()))
+    tmp = Path(str(fp) + ".tmp")
+    tmp.write_text(json.dumps({
+        "type": "message", "chatJid": FILA_JID, "text": texto,
+        "groupFolder": FILA_FOLDER,
+        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime()),
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.rename(fp)
+
+
+def resumo_diario(linhas, falas, da_clinica):
+    """O que MUDOU desde ontem. Não o estado — a mudança.
+
+    ⛔ Despejar as 41 linhas todo dia é repetir o erro do `sla_monitor.py`, que
+    mandou 752 avisos em 70 dias e colheu 3 respostas. O que se lê num resumo
+    diário é quem ENTROU, quem SAIU e o que pede ação hoje; o resto está no CSV
+    para quem quiser abrir.
+    """
+    hoje = {r["telefone"]: (r["nome"] or "?") for _, r, _ in linhas}
+    try:
+        antes = json.loads(ONTEM.read_text(encoding="utf-8"))
+    except Exception:
+        antes = None
+    novos = [t for t in hoje if not antes or t not in antes.get("fila", {})]
+    sairam = [] if not antes else [
+        (t, n) for t, n in antes.get("fila", {}).items() if t not in hoje]
+
+    # Quem tem oferta de horário pendente: a clínica perguntou e ficou no vácuo.
+    # Não é recuperação, é conversa inacabada — por isso vem separado e primeiro.
+    OFERTA = re.compile(r"(é viável pra você|deseja agendar|vai ter vaga|"
+                        r"posso agendar|confirma pra|pode ser (no|nesse|dia))", re.I)
+    pendentes = []
+    for atras, r, marcas in linhas:
+        if OFERTA.search(da_clinica.get(r["telefone"], "")):
+            pendentes.append((atras, r))
+
+    L = ["📋 *Fila viva* — %d pessoas escreveram nos últimos 7 dias e não marcaram"
+         % len(linhas)]
+    if antes:
+        L.append("_%d entraram, %d saíram desde ontem._" % (len(novos), len(sairam)))
+    else:
+        L.append("_Primeira rodada: não há com o que comparar ainda._")
+
+    if pendentes:
+        L += ["", "🔸 *Oferta de horário sem resposta* (%d) — conversa inacabada, "
+              "não é lead frio:" % len(pendentes)]
+        for atras, r in pendentes[:6]:
+            L.append("• %s — há %dd" % ((r["nome"] or "?")[:26], atras))
+
+    if novos:
+        L += ["", "🆕 *Entraram hoje* (%d):" % len(novos)]
+        for _, r, marcas in linhas:
+            if r["telefone"] in novos:
+                sinal = " · " + " · ".join(marcas) if marcas else ""
+                L.append("• %s%s" % ((r["nome"] or "?")[:26], sinal[:46]))
+                if len([x for x in L if x.startswith("• ")]) > 14:
+                    L.append("• _…e mais, ver o CSV_")
+                    break
+    if sairam:
+        L += ["", "✅ *Saíram* (%d): %s" % (
+            len(sairam), ", ".join(n[:18] for _, n in sairam[:8]))]
+        L.append("_Saiu = marcou consulta, ou passou de 7 dias sem escrever._")
+
+    ja_paciente = [r for _, r, m in linhas if any("JÁ É PACIENTE" in x for x in m)]
+    if ja_paciente:
+        L += ["", "⚠️ *Conferir* (%d): já tem cadastro com OUTRO telefone — "
+              "podem não ser perda." % len(ja_paciente)]
+
+    # ⛔ A FOTO NÃO É GRAVADA AQUI. Se o envio falhar depois, a foto já estaria
+    # salva e o resumo de amanhã diria "0 entraram" sobre um dia que nunca foi
+    # avisado — o delta mentiria e ninguém saberia. Quem grava é o chamador,
+    # depois de o IPC ter sido escrito.
+    return "\n".join(L), hoje
+
+
 def chave(tel):
     d = "".join(c for c in str(tel or "") if c.isdigit())
     if len(d) < 10:
@@ -50,6 +142,31 @@ def chave(tel):
     if not d.startswith("55"):
         d = "55" + d
     return "55" + d[2:4] + d[-8:]
+
+
+def ultima_da_clinica():
+    """A última coisa que a CLÍNICA disse em cada conversa.
+
+    ⛔ Separado de `primeiras_falas`, que só traz o que o PACIENTE escreveu. A
+    oferta de horário ("É viável pra você?") sai da clínica, não dele — procurar
+    por ela na fala do paciente não acha nada, que foi o bug da primeira versão
+    deste resumo: a seção mais útil ficou vazia e parecia que não havia caso.
+    """
+    ult = {}
+    for linha in SLA.open(encoding="utf-8"):
+        try:
+            m = json.loads(linha)
+        except Exception:
+            continue
+        if m.get("direction") != "out":
+            continue
+        k = chave(m.get("phone") or (m.get("jid") or "").split("@")[0])
+        t = (m.get("text") or "").strip()
+        if k and t:
+            ts = m.get("timestamp") or ""
+            if k not in ult or ts > ult[k][0]:
+                ult[k] = (ts, t)
+    return {k: v[1] for k, v in ult.items()}
 
 
 def primeiras_falas():
@@ -246,6 +363,21 @@ def main():
     print("    abriram por preço: %d  (nenhum dos 105 que marcaram abriu assim)" % por_preco)
     if sem_resp:
         print("    SEM NENHUMA RESPOSTA DA CLÍNICA: %d" % sem_resp)
+
+    if "--diario" in sys.argv:
+        texto, foto = resumo_diario(linhas, falas, ultima_da_clinica())
+        if "--dry-run" in sys.argv:
+            print()
+            print("[dry-run] mandaria:")
+            print(texto)
+        else:
+            avisa(texto)
+            ONTEM.write_text(
+                json.dumps({"dia": date.today().isoformat(), "fila": foto},
+                           ensure_ascii=False, indent=2), encoding="utf-8")
+        print(json.dumps({"wakeAgent": False, "data": {
+            "fila": len(linhas), "pendentes_oferta": texto.count("há ")}},
+            ensure_ascii=False))
 
 
 main()

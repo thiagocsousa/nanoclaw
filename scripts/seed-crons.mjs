@@ -238,6 +238,32 @@ Siga a seção "Lembrete de consulta" do seu CLAUDE.md: poste o resumo NO GRUPO.
 <internal>Baixa os DANFSE pendentes e agenda a entrega ao paciente. Roda separado da emissão porque o download custa ~20s por nota e derrubaria a task de emissão no timeout de 180s. Fila vazia = não faz nada. Só acorda você quando alguma nota desistiu e precisa de envio manual.</internal>`,
   },
   {
+    // Resumo DIÁRIO da fila viva: quem escreveu nos últimos 7 dias e não
+    // marcou. Pedido pelo Thiago em 09/12/2026, para acompanhar a fila alguns
+    // dias antes de decidir se manda mensagem de retomada aos leads frios.
+    //
+    // ⛔ O resumo fala de MUDANÇA, não de estado — quem entrou, quem saiu, e
+    // a oferta de horário que ficou sem resposta. Despejar as 41 linhas todo
+    // dia seria repetir o `sla_monitor.py`, que mandou 752 avisos em 70 dias
+    // e colheu 3 respostas. O CSV completo fica no disco para quem abrir.
+    //
+    // 8h: antes do expediente, para a fila do dia já estar na tela.
+    // Roda a tabela primeiro (ela regenera o CSV que a fila lê).
+    id: 'marina-crm-fila-diaria',
+    group_folder: 'whatsapp_atendimento-dra-marina',
+    chat_jid: '120363287717747603@g.us',
+    schedule_value: '0 8 * * 1-5',
+    context_mode: 'isolated',
+    // ⚠️ UMA string só, sem concatenar. A guarda
+    // `crons-apontam-para-arquivo.test.ts` lê este campo com regex de string
+    // entre aspas simples: partida em duas, ela enxerga só a primeira metade e
+    // o segundo script fica sem guarda nenhuma. Descoberto em 09/12/2026 ao
+    // testar a própria guarda contra um arquivo inexistente — ela passou.
+    script: 'python3 /workspace/group/scripts/crm_tabela.py >/dev/null && python3 /workspace/group/scripts/crm_fila.py --csv --diario',
+    prompt: `<internal>Resumo diario da fila viva. wakeAgent:false, o agente \
+nao participa.</internal>`,
+  },
+  {
     id: 'marina-sla-monitor',
     group_folder: 'whatsapp_atendimento-dra-marina',
     chat_jid: '120363287717747603@g.us',   // grupo Atendimento Dra Marina
