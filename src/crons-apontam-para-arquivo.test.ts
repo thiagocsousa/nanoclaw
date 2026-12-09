@@ -51,7 +51,13 @@ describe('crons da clínica', () => {
   it('todo script referenciado existe na pasta do grupo', () => {
     const faltando: string[] = [];
     for (const c of crons) {
-      const arquivo = c.script.replace(/^python3\s+\/workspace\/group\//, '');
+      // ⚠️ `.split()[0]` tira os ARGUMENTOS. Sem isso a guarda procurava um
+      // arquivo chamado `sla_monitor.py --minutos 10` e caía — falso positivo
+      // que apareceu em 09/12/2026, na primeira cron desta lista a ganhar um
+      // parâmetro. A guarda é sobre o script existir, não sobre como é chamado.
+      const arquivo = c.script
+        .replace(/^python3\s+\/workspace\/group\//, '')
+        .split(/\s+/)[0];
       expect(arquivo, `${c.id}: script fora de /workspace/group`).not.toContain(
         'workspace',
       );
