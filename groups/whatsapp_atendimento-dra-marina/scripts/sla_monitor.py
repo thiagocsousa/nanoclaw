@@ -59,7 +59,22 @@ LIMITE_MIN_DEFAULT = 5
 # que a CAPTURA esteja cega (ex.: as respostas da atendente deixaram de chegar
 # como eco fromMe) do que a clínica ter abandonado 9 pacientes. Nesse caso manda
 # UM aviso e cala a boca pelo cooldown, em vez de despejar uma lista enorme.
-MAX_PENDENTES_PLAUSIVEL = 8
+# ⛔ RECALIBRADO EM 09/12/2026, de 8 para 15, porque 8 estava ERRADO e o aviso
+# que ele disparava afirmava uma causa FALSA. Medido sobre 15 dias, simulando a
+# visão do monitor a cada 30 min em horário de expediente (240 amostras),
+# pendências simultâneas acima de 10 min:
+#
+#     mediana 3  ·  p75 7  ·  p90 9  ·  p99 13  ·  máximo 13
+#
+# Com teto 8 a válvula disparava em 18% das execuções — uma a cada cinco —
+# dizendo todo dia que "a captura parou de ver as respostas da atendente".
+# A captura está intacta: 5828 mensagens entrando contra 5890 saindo no mesmo
+# arquivo, e o `atendimento_bot_sent.jsonl` tem só 361 linhas. Nove pendentes
+# simultâneos é um dia normal aqui, não defeito.
+#
+# 15 fica acima do máximo observado: a válvula volta a significar "algo
+# estrutural quebrou", que é para o que ela existe.
+MAX_PENDENTES_PLAUSIVEL = 15
 SOBRECARGA_COOLDOWN_H = 6
 # Mensagem antiga demais não interessa (não alertar sobre backlog de ontem).
 JANELA_HORAS = 12
@@ -242,14 +257,39 @@ def main():
             agora - sobrecarga_em < timedelta(hours=SOBRECARGA_COOLDOWN_H)
         )
         if not recente:
+            # ⛔ A MENSAGEM NÃO AFIRMA MAIS A CAUSA. A versão anterior dizia
+            # "provável causa: a captura parou de ver as respostas da
+            # atendente" — e isso era falso, verificado em 09/12/2026. Ela
+            # mandava o Thiago caçar um bug de captura que não existia, todo
+            # dia, por semanas. Agora o script TESTA a hipótese antes de
+            # levantá-la: se saiu mensagem da clínica na última hora, a captura
+            # está enxergando, e o que há é fila de verdade.
+            saiu_na_ultima_hora = sum(
+                1 for m in read_jsonl(TIMELINE)
+                if m.get("direction") == "out"
+                and (ts := parse_ts(m.get("timestamp")))
+                and agora - ts < timedelta(hours=1)
+            )
+            if saiu_na_ultima_hora:
+                causa = (
+                    f"A captura está enxergando ({saiu_na_ultima_hora} resposta(s) "
+                    "da clínica na última hora), então isto é fila real — dia "
+                    "cheio ou gente a menos no atendimento."
+                )
+            else:
+                causa = (
+                    "E NENHUMA resposta da clínica saiu na última hora. Ou o "
+                    "atendimento parou, ou a captura deixou de ver o eco do "
+                    "número linkado. Conferir os dois."
+                )
             aviso = (
-                f"⚠️ *Monitor de atendimento suspeito*\n\n"
-                f"{len(alvo)} pacientes aparecem sem resposta há mais de "
-                f"{limite} min — número alto demais pra ser real.\n\n"
-                "Provável causa: a captura parou de ver as respostas da "
-                "atendente (eco do número linkado). Não vou listar nem alertar "
-                f"por paciente nas próximas {SOBRECARGA_COOLDOWN_H}h.\n\n"
-                "Pra checar: `sla_monitor.py --report`"
+                f"⚠️ *Fila de atendimento acima do normal*\n\n"
+                f"{len(alvo)} pacientes sem resposta há mais de {limite} min. "
+                f"O normal aqui é 3 (pico medido: 13).\n\n"
+                f"{causa}\n\n"
+                f"Não vou alertar por paciente nas próximas "
+                f"{SOBRECARGA_COOLDOWN_H}h.\n\n"
+                "Pra ver quem: `sla_monitor.py --report`"
             )
             if dry:
                 print("[dry-run] enviaria AVISO DE SOBRECARGA:\n" + aviso)

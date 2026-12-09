@@ -243,7 +243,15 @@ Siga a seção "Lembrete de consulta" do seu CLAUDE.md: poste o resumo NO GRUPO.
     chat_jid: '120363287717747603@g.us',   // grupo Atendimento Dra Marina
     schedule_value: '*/5 8-18 * * 1-5',      // a cada 5 min, 8h-18h seg-sex (America/Fortaleza)
     context_mode: 'isolated',
-    script: 'python3 /workspace/group/scripts/sla_monitor.py',
+    // ⛔ --minutos 10, não o default de 5. Medido em 09/12/2026: a mediana de
+    // resposta da clínica é 3 min e 56% é respondido em até 5 — ou seja, o
+    // limiar de 5 alertava sobre o tempo de operação NORMAL, 26,5 vezes por
+    // dia, e 752 alertas em 70 dias produziram 3 respostas humanas.
+    //
+    // ⚠️ Subir mais NÃO resolve, e isso também foi medido: a 30 min ainda são
+    // 13,7/dia e a 2h, 8,9/dia. A cauda é gorda — quando não é respondida nos
+    // primeiros minutos, a mensagem costuma esperar horas. O volume é real.
+    script: 'python3 /workspace/group/scripts/sla_monitor.py --minutos 10',
     prompt: `\
 <internal>Monitor de tempo de resposta do atendimento. O script avisa o Thiago no privado (pelo número principal) quando um paciente passa de 5 min sem resposta humana, e é silencioso (wakeAgent=false). O horário comercial é definido por este cron — a VM roda em UTC, o script só faz aritmética de tempo. Nenhuma ação sua é necessária, e você NUNCA fala com o paciente que está esperando.</internal>`,
   },
