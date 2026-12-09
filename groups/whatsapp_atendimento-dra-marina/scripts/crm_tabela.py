@@ -51,10 +51,13 @@ PISTAS_ORG = re.compile(
     r"\b(hospital|cl[ií]nica|lab(orat[óo]rio)?|cart[óo]rio|taxas?|sala|"
     r"contabilidade|cont[áa]bil|banco|loja|farm[áa]cia|[óo]ptica|optica|"
     r"distribuidora|suporte|financeiro|cobran[çc]a|secretaria|orienta[çc][ãa]o|"
-    # ⚠️ Estes saíram da PRIMEIRA revisão real, não da minha imaginação:
-    # "Taxas de Sala - Cirurgia", "Orientação Cirúrgica", "Vértice BPO",
-    # "Grupo Ferreira e Girão", "Família 🫶🏻", "Dra. Leidiane Mendes".
-    r"bpo|grupo|fam[íi]lia|equipe|vendas|comercial|\bdra?\.?\s)\b", re.I)
+    # ⚠️ "fam[íi]lia" e "dra?" SAÍRAM daqui depois de pegarem lead de verdade na
+    # revisão do Thiago (09/12/2026): "Adv Dr Jôfre Santos" abrindo com "Quero
+    # marcar minha consulta!", "Família 🫶🏻g" com "Como é feita a avaliação?" e
+    # "Família😍" pedindo informação. Nome de contato de WhatsApp é como a
+    # pessoa se chama, não o que ela é — muita gente salva o próprio número
+    # como "Família". Quem tem nome ambíguo E é interno entra na lista à mão.
+    r"bpo|equipe|vendas|comercial)\b", re.I)
 # Conversa gigante quase nunca é lead: é fornecedor ou gente da casa.
 MUITAS_MENSAGENS = 40
 
@@ -75,12 +78,24 @@ def chave(tel):
 
 
 def le_nao_lead():
+    """Telefones que NUNCA são lead, decididos por gente.
+
+    ⚠️ Aceita três formatos de propósito: lista de strings, `{"telefones":
+    [...]}` e lista de objetos `{"telefone": ..., "quem": ...}`. O terceiro é o
+    que se usa — uma lista de números sem o nome ao lado é impossível de
+    revisar seis meses depois, e aí ninguém mexe nela nunca mais.
+    """
     try:
         d = json.loads(NAO_LEAD.read_text(encoding="utf-8"))
     except Exception:
         return set()
     itens = d.get("telefones") if isinstance(d, dict) else d
-    return {k for k in (chave(x) for x in (itens or [])) if k}
+    saida = set()
+    for x in (itens or []):
+        k = chave(x.get("telefone") if isinstance(x, dict) else x)
+        if k:
+            saida.add(k)
+    return saida
 
 
 def conversas(desde):
