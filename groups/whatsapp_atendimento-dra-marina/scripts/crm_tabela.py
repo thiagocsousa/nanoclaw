@@ -50,7 +50,11 @@ SAIDA = GRUPO / "crm_interesse.csv"
 PISTAS_ORG = re.compile(
     r"\b(hospital|cl[ií]nica|lab(orat[óo]rio)?|cart[óo]rio|taxas?|sala|"
     r"contabilidade|cont[áa]bil|banco|loja|farm[áa]cia|[óo]ptica|optica|"
-    r"distribuidora|suporte|financeiro|cobran[çc]a|secretaria)\b", re.I)
+    r"distribuidora|suporte|financeiro|cobran[çc]a|secretaria|orienta[çc][ãa]o|"
+    # ⚠️ Estes saíram da PRIMEIRA revisão real, não da minha imaginação:
+    # "Taxas de Sala - Cirurgia", "Orientação Cirúrgica", "Vértice BPO",
+    # "Grupo Ferreira e Girão", "Família 🫶🏻", "Dra. Leidiane Mendes".
+    r"bpo|grupo|fam[íi]lia|equipe|vendas|comercial|\bdra?\.?\s)\b", re.I)
 # Conversa gigante quase nunca é lead: é fornecedor ou gente da casa.
 MUITAS_MENSAGENS = 40
 
@@ -144,9 +148,25 @@ def agenda_por_telefone(desde):
     return marcado, veio
 
 
-def suspeita_de(nome, entrada, excluidos, k):
+def suspeita_de(nome, entrada, excluidos, k, agendou):
+    """A lista explícita manda; o resto é palpite, e palpite tem contraprova.
+
+    ⛔ QUEM AGENDOU É LEAD, PONTO. Sem esta primeira linha o heurístico de
+    volume acusava metade dos pacientes de verdade: na primeira revisão, 17
+    dos 40 candidatos a não-lead TINHAM marcado consulta — Bruno, Ulysses,
+    Fátima Vaz, Lissiana, e a Priscylla que abre com "A dr atende pela
+    Unimed?". Eles conversam muito porque marcar aqui leva 10+ mensagens (ver
+    `crm_sinais.py`), que é justamente o que o dado mostrou. Excluí-los
+    envenenaria a lista e, pior, sumiria com os convertidos da análise.
+
+    A lista à mão (`crm_nao_lead.json`) é a única que vence isso: se alguém
+    marcou consulta E é interno — a própria Marina tem cadastro —, quem decide
+    é gente.
+    """
     if k in excluidos:
         return "sim", "lista crm_nao_lead"
+    if agendou:
+        return "nao", ""
     if nome and PISTAS_ORG.search(nome):
         return "sim", "nome parece organização"
     if entrada >= MUITAS_MENSAGENS:
@@ -166,8 +186,9 @@ def main():
 
     linhas = []
     for k, p in pessoas.items():
-        susp, motivo = suspeita_de(p["nome"], p["entrada"], excluidos, k)
         quando = marcado.get(k)
+        susp, motivo = suspeita_de(p["nome"], p["entrada"], excluidos, k,
+                                    bool(quando))
         dias_ate = ""
         if quando and p["primeira"]:
             try:
@@ -218,7 +239,11 @@ def main():
     print("  nunca agendaram ............. %4d  (%.0f%%)" % (len(perdidos), pct(len(perdidos))))
     print()
     print("  dos perdidos:")
-    print("    conversa de 5+ mensagens .. %4d   <- atendimento gasto sem consulta" % len(longos))
+    # ⚠️ NÃO chamar isto de "atendimento desperdiçado". Eu chamei, e estava
+    # errado: 65 dos 88 que marcaram na primeira medição precisaram de 10+
+    # mensagens. Conversa longa é o que CONVERTER se parece aqui, então o
+    # número abaixo é contexto, não diagnóstico. Ver `crm_sinais.py`.
+    print("    conversa de 5+ mensagens .. %4d   (marcar também leva 10+ msgs)" % len(longos))
     print("    NUNCA foram respondidos ... %4d   <- perda que é nossa, não deles" % len(mudos))
     if ag:
         ds = sorted(r["dias_ate_agendar"] for r in ag if r["dias_ate_agendar"] != "")
