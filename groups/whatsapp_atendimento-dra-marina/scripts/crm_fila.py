@@ -72,7 +72,7 @@ def primeiras_falas():
 DA_CASA = re.compile(r"marina|costa|bruna|l[ií]dia|caio|doutora", re.I)
 
 # ⛔ Palavras que NÃO fazem parte de nome e quebram a busca se entrarem junto.
-# Saíram de casos reais: "Pedro Paulo de Souza Filho Convênio" não acha
+# Saíram de casos reais: "Fulano Ciclano de Tal Filho Convênio" não acha
 # ninguém no CNN por causa do "Convênio" grudado no fim.
 RUIDO = {
     "bom", "boa", "dia", "tarde", "noite", "ola", "olá", "oi", "oii", "obrigado",
@@ -85,13 +85,13 @@ RUIDO = {
     "posso", "mais", "ter", "um", "uma", "me", "eu", "ja", "já", "ai", "aí",
     "se", "ou", "no", "na", "em", "ao", "as", "os",
     # ⚠️ "meu"/"minha" sem isto produziam o candidato "meu filho" — e "Filho"
-    # É parte de nome de verdade ("Pedro Paulo de Souza Filho"), então o que
+    # É parte de nome de verdade ("Fulano Ciclano de Tal Filho"), então o que
     # entra na lista é o possessivo, não o substantivo.
     "meu", "minha", "seu", "sua", "saber", "esposa", "marido", "mae", "mãe",
     "pai", "neta", "neto", "sogro", "sogra",
 }
 # ⚠️ {2,} e não {3,}: com 3 as ligações "de/da/do" não entravam no fluxo, e
-# "Pedro Paulo de Souza Filho" virava "Pedro Paulo Souza Filho" — string que o
+# "Fulano Ciclano de Tal Filho" virava "Fulano Ciclano Tal Filho" — string que o
 # `nomeContem` do CNN não acha, porque lá o nome está com o "DE".
 PALAVRA = re.compile(r"[A-Za-zÀ-ÿ]{2,}")
 LIGACAO = {"de", "da", "do", "dos", "das", "e"}
@@ -100,7 +100,7 @@ LIGACAO = {"de", "da", "do", "dos", "das", "e"}
 def nomes_candidatos(texto):
     """Sequências de 2+ palavras que podem ser nome de gente.
 
-    ⛔ NÃO exige inicial maiúscula. Exigia, e perdia "Joao pedro 22 anos" —
+    ⛔ NÃO exige inicial maiúscula. Exigia, e perdia "fulano ciclano 22 anos" —
     muita gente digita o próprio nome em minúsculo. Também corta nas palavras
     de RUIDO, senão a sequência atravessa o rótulo seguinte do formulário.
     """
@@ -134,14 +134,13 @@ def ja_e_paciente_com_agenda(abertura):
 
     ⛔ POR QUE ISTO EXISTE. O cruzamento da tabela é por TELEFONE e erra quando
     a pessoa marca por um número e escreve por outro. Medido em 09/12/2026:
-    "Pedro Paulo de Souza Filho" (consulta 04/12 FINALIZADO) e "João Pedro de
-    Araújo Silva" (4 consultas) estavam na fila como se nunca tivessem
-    marcado. O João Pedro está DUAS VEZES na base — convertido por um número,
+    dois pacientes com consulta FINALIZADA estavam na fila como se nunca tivessem
+    marcado. Um deles está DUAS VEZES na base — convertido por um número,
     perdido pelo outro.
 
     ⛔ E POR QUE NÃO POR SEMELHANÇA DE NOME, que foi minha primeira tentativa:
     casar tokens contra a lista de quem agendou deu 50% de precisão e, pior,
-    errou nos dois sentidos — marcou a "Vanessa" porque a mensagem DELA cita
+    errou nos dois sentidos — marcou uma lead porque a mensagem DELA citava
     "Dr Marina Costa" (o nome da médica!) e não pegou nenhum dos dois casos
     reais. Aqui é consulta exata ao CNN pelo nome que a pessoa digitou, e só
     vale se aquele paciente TIVER agendamento.

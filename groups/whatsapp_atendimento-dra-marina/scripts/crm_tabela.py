@@ -52,7 +52,7 @@ PISTAS_ORG = re.compile(
     r"contabilidade|cont[áa]bil|banco|loja|farm[áa]cia|[óo]ptica|optica|"
     r"distribuidora|suporte|financeiro|cobran[çc]a|secretaria|orienta[çc][ãa]o|"
     # ⚠️ "fam[íi]lia" e "dra?" SAÍRAM daqui depois de pegarem lead de verdade na
-    # revisão do Thiago (09/12/2026): "Adv Dr Jôfre Santos" abrindo com "Quero
+    # revisão do Thiago (09/12/2026): um contato cujo nome começa com "Adv Dr" abrindo com "Quero
     # marcar minha consulta!", "Família 🫶🏻g" com "Como é feita a avaliação?" e
     # "Família😍" pedindo informação. Nome de contato de WhatsApp é como a
     # pessoa se chama, não o que ela é — muita gente salva o próprio número
@@ -168,9 +168,8 @@ def suspeita_de(nome, entrada, excluidos, k, agendou):
 
     ⛔ QUEM AGENDOU É LEAD, PONTO. Sem esta primeira linha o heurístico de
     volume acusava metade dos pacientes de verdade: na primeira revisão, 17
-    dos 40 candidatos a não-lead TINHAM marcado consulta — Bruno, Ulysses,
-    Fátima Vaz, Lissiana, e a Priscylla que abre com "A dr atende pela
-    Unimed?". Eles conversam muito porque marcar aqui leva 10+ mensagens (ver
+    dos 40 candidatos a não-lead TINHAM marcado consulta, um deles abrindo
+    com "A dr atende pela Unimed?". Eles conversam muito porque marcar aqui leva 10+ mensagens (ver
     `crm_sinais.py`), que é justamente o que o dado mostrou. Excluí-los
     envenenaria a lista e, pior, sumiria com os convertidos da análise.
 
