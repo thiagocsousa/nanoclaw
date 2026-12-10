@@ -117,10 +117,27 @@ PRE_PREENCHIDAS = [
 MAPA_PRE = {f: r for f, r in PRE_PREENCHIDAS}
 
 # Saudação que uma PESSOA digita. Tem de ser a mensagem quase inteira — "bom
-# dia, queria saber o valor" não é saudação, é pergunta de preço.
+# dia, queria saber o valor" NÃO é saudação, é pergunta de preço, e tem de cair
+# em "outra abertura".
+#
+# ⚠️ A primeira versão exigia uma palavra só e mandava saudação COMPOSTA para
+# "outra abertura": "Olá bom dia" (3), "Boa tarde, tudo bem?" (2) e "Oi boa
+# tarde" (2) apareceram na lista de "candidatas a frase de link" da primeira
+# rodada — 7 pessoas classificadas como padrão desconhecido quando são o
+# contrário, gente digitando. Sete em 595 não muda a conclusão, mas é erro no
+# instrumento e some de graça: a abertura pode empilhar um cumprimento, outro
+# e um "tudo bem", e continua não dizendo nada além de olá.
 SAUDACAO = re.compile(
-    r"^(oi+|ol[áa]+|opa|e?\s*a[ií]|bo[am]\s*(dia|tarde|noite)|boa|sim|n[ãa]o)"
+    r"^(oi+|ol[áa]+|opa|e?\s*a[ií]|bo[am]\s*(dia|tarde|noite)|boa|sim|n[ãa]o"
+    r"|tudo\s*(bem|bom)|como\s*vai)"
+    r"([\s,!.?]+(oi+|ol[áa]+|bo[am]\s*(dia|tarde|noite)|tudo\s*(bem|bom)"
+    r"|como\s*vai))*"
     r"[\s!.,?❤️🙏😊👍]*$", re.I)
+
+# ⛔ Notificação do PRÓPRIO WhatsApp Business, não mensagem de pessoa. Apareceu
+# 5 vezes como "primeira mensagem" de 5 contatos na primeira rodada, e um
+# funil que conta aviso de plataforma como lead nasce torto.
+SISTEMA = re.compile(r"este canal é exclusivo para renovação de ofertas", re.I)
 
 
 def classifica(texto):
@@ -128,6 +145,8 @@ def classifica(texto):
     t = normaliza(texto)
     if t in MAPA_PRE:
         return "link", MAPA_PRE[t]
+    if SISTEMA.search(t):
+        return "sistema", "aviso do WhatsApp Business (não é lead)"
     if SAUDACAO.match(t):
         return "digitou", "saudação (oi / bom dia / boa tarde)"
     return "outra", t[:70] if t else "(sem texto)"
@@ -268,6 +287,7 @@ def main():
     for bucket, titulo in [
         ("link", "FRASE PRÉ-PREENCHIDA (veio de link ou de botão)"),
         ("digitou", "DIGITOU A PRÓPRIA ABERTURA"),
+        ("sistema", "NÃO É LEAD (aviso de plataforma)"),
     ]:
         itens = sorted(((k[1], v) for k, v in por_rotulo.items()
                         if k[0] == bucket), key=lambda x: -x[1][0])
