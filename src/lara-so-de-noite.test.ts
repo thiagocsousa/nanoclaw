@@ -172,3 +172,29 @@ describe('a DM observada respeita o horário', () => {
     expect(f.slice(0, f.indexOf('\n}'))).toContain('wantsSoForaDoExpediente');
   });
 });
+
+describe('a configuração chega mesmo ao código', () => {
+  /**
+   * ⛔ A trava nasceu morta: `env()` do expediente lê de uma lista FIXA de
+   * chaves montada no import, e `FORA_DO_EXPEDIENTE_FOLDERS` não estava nela.
+   * Retornava vazio sempre, e a Lara respondeu dentro do expediente por 50
+   * minutos em produção — com o `.env` correto e o deploy correto.
+   *
+   * Teste de leitura do código, porque o de comportamento (`process.env`)
+   * PASSAVA: ele setava a variável direto no ambiente, que é o caminho que
+   * funciona. O que estava quebrado era o outro, o do arquivo.
+   */
+  it('a chave está na lista que o expediente lê do .env', async () => {
+    const { readFileSync } = await import('fs');
+    const path = await import('path');
+    const src = readFileSync(
+      path.join(import.meta.dirname, 'expediente.ts'),
+      'utf-8',
+    );
+    const lista = src.slice(
+      src.indexOf('readEnvFile(['),
+      src.indexOf(']);', src.indexOf('readEnvFile([')),
+    );
+    expect(lista).toContain('FORA_DO_EXPEDIENTE_FOLDERS');
+  });
+});

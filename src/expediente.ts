@@ -32,6 +32,13 @@ const envConfig = readEnvFile([
   'EXPEDIENTE_ULTIMO_INICIO',
   'EXPEDIENTE_CONVERSA_VIVA',
   'EXPEDIENTE_TZ',
+  // ⛔ ESTA LINHA FALTOU e a trava nasceu morta. `env()` lê de uma lista FIXA
+  // de chaves, montada no import; chave fora dela devolve vazio, sempre.
+  // `wantsSoForaDoExpediente` retornava false em producao e a Lara respondeu
+  // dentro do expediente por 50 minutos — e eu tinha escrito, na propria
+  // funcao, "lido a cada chamada, nao cacheado em const". Estava certo sobre a
+  // funcao e errado sobre a camada de baixo.
+  'FORA_DO_EXPEDIENTE_FOLDERS',
 ]);
 
 function env(key: string, fallback = ''): string {
