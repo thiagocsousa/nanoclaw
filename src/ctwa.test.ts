@@ -190,6 +190,21 @@ describe('o arquivo de origem não entra na rotação de 48h', () => {
     expect(chamadas).not.toContain('ad_referrals');
   });
 
+  // ⛔ O limiar de `logger.ts` é `info` e `LOG_LEVEL` está COMENTADO no `.env`
+  // da VM: `logger.debug` não sai em produção. A prova de vida da captura
+  // ("chegou contextInfo mas sem atribuição") nasceu `debug` e, por isso,
+  // nasceu inerte — o instrumento que existia para provar que a captura
+  // funciona não apareceria. Mesma pegadinha do `DEBUG_JID` e do
+  // `FORA_DO_EXPEDIENTE_FOLDERS`.
+  it('o diagnóstico da captura não usa logger.debug', () => {
+    const corpo = fonte.slice(
+      fonte.indexOf('private async captureAdReferrals'),
+      fonte.indexOf('private ctwaSemSinal'),
+    );
+    expect(corpo).toContain('temAlgumSinal');
+    expect(corpo).not.toContain('logger.debug');
+  });
+
   it('o escritor do referral não chama rotateJsonl', () => {
     const corpo = fonte.slice(
       fonte.indexOf('private appendReferralJsonl'),

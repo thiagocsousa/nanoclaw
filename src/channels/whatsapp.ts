@@ -920,13 +920,28 @@ export class WhatsAppChannel implements Channel {
         if (!ref.id || !this.novoNoReferral(ref.id)) continue;
         if (!temAlgumSinal(ref)) {
           // Chegou `contextInfo` e veio SEM atribuição. Não é linha de tabela,
-          // mas é a prova de que o campo é lido — distingue "ninguém clicou em
-          // anúncio" de "o baileys não popula nada", que é o modo de falha em
-          // que a captura nasce inerte.
-          logger.debug(
-            { jid: chatJid, portador: ref.portador },
-            'ctwa: contextInfo sem atribuição',
-          );
+          // mas é a PROVA DE VIDA de que o campo é lido — distingue "ninguém
+          // clicou em anúncio" de "o baileys não popula nada", que é o modo de
+          // falha em que a captura nasce inerte.
+          //
+          // ⛔ `info`, E SÓ A PRIMEIRA VEZ. Nasceu `debug` em 10/12/2026 e isso
+          // era inútil: `LOG_LEVEL` está comentado no `.env` e o limiar de
+          // `logger.ts` é `info`, então a linha de diagnóstico nunca sairia em
+          // produção — o próprio instrumento que eu escrevi para provar que a
+          // captura funciona nasceria inerte, a mesma pegadinha do `DEBUG_JID`
+          // e do `FORA_DO_EXPEDIENTE_FOLDERS`.
+          //
+          // ⚠️ Uma vez por processo porque `contextInfo` vem em TODA resposta
+          // citada, que é comum: logar sempre encheria o log de ruído e a
+          // informação é binária (o campo chega, ou não chega).
+          this.ctwaSemSinal += 1;
+          if (this.ctwaSemSinal === 1) {
+            logger.info(
+              { portador: ref.portador },
+              'ctwa: contextInfo chega e é lido, mas sem campo de atribuição ' +
+                '(prova de vida; silencioso daqui em diante)',
+            );
+          }
           continue;
         }
         this.appendReferralJsonl(folder, ref);
@@ -945,6 +960,12 @@ export class WhatsAppChannel implements Channel {
       }
     }
   }
+
+  /**
+   * Quantas vezes chegou `contextInfo` sem atribuição. Só o primeiro vira log.
+   * É o que separa "ninguém clicou em anúncio" de "a captura está morta".
+   */
+  private ctwaSemSinal = 0;
 
   /** Ids já gravados como referral. Mesmo raciocínio de teto do `slaIds`. */
   private referralIds = new Set<string>();
