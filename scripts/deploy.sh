@@ -27,6 +27,38 @@ fi
 echo "[3/8] build..."
 npm run build
 
+# ⛔ O GERADOR DE DANFSE, que vive como container próprio e não como código
+# nosso. Sem este bloco ele existiria SÓ na VM, e o repositório não saberia que
+# ele existe — exatamente o problema que o `marina-aniversario-diario` teve
+# (cron só no banco, invisível para instalação nova). Aqui fica declarado.
+#
+# O que ele faz: recebe o XML da NFS-e e devolve o PDF do DANFSE. É o gerador
+# oficial da Receita Federal. Resolve um círculo que travava a entrega desde a
+# migração para DPS — o DANFSE do portal municipal exige `codigoVerificacao`,
+# que a API de DPS não devolve e que só aparece dentro do QR do próprio PDF.
+# Desde então o paciente recebia só um link; agora recebe o PDF anexado.
+#
+# ⚠️ Preso ao gateway do docker (172.17.0.1), não ao 0.0.0.0: alcançável pelos
+# containers do agente via `host.docker.internal` e RECUSADO de fora da VM.
+# Conferido nos dois sentidos em 10/12/2026.
+echo "[4/8] gerador de DANFSE..."
+if ! docker image inspect danfse-go:latest >/dev/null 2>&1; then
+  echo "  imagem ausente, construindo (~2 min)..."
+  rm -rf /tmp/danfse-src
+  git clone --depth 1 -q https://github.com/ReceitaFederal/calculadora-rtc-gerador-danfse /tmp/danfse-src
+  docker build -q -t danfse-go /tmp/danfse-src
+  rm -rf /tmp/danfse-src
+fi
+if [ -z "$(docker ps -q -f name=^danfse$)" ]; then
+  GW=$(ip -4 addr show docker0 | awk '/inet /{print $2}' | cut -d/ -f1)
+  docker rm -f danfse >/dev/null 2>&1 || true
+  docker run -d --name danfse --restart unless-stopped \
+    -p "${GW}:8099:8080" -e LOG_LEVEL=warn danfse-go:latest >/dev/null
+  echo "  subiu em ${GW}:8099"
+else
+  echo "  já rodando"
+fi
+
 echo "[4/8] seed crons..."
 node scripts/seed-crons.mjs
 

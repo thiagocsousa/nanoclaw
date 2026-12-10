@@ -102,6 +102,52 @@ def emitter_tomador(tom):
     return out
 
 
+# Serviço que transforma o XML da NFS-e em PDF. É o gerador oficial da Receita
+# Federal (github.com/ReceitaFederal/calculadora-rtc-gerador-danfse), rodando
+# como container na VM. `host.docker.internal` já existe em todo container do
+# NanoClaw (ver `hostGatewayArgs` no container-runtime.ts).
+DANFSE_URL = os.environ.get("DANFSE_URL",
+                            "http://host.docker.internal:8099/api/danfse")
+
+
+def danfse_pdf(nota, destino):
+    """XML da NFS-e → PDF do DANFSE. Devolve o caminho, ou None.
+
+    ⛔ POR QUE ISTO EXISTE. Desde a migração para DPS o paciente recebia só um
+    LINK: o DANFSE do portal exige `codigoVerificacao`, que a API de DPS não
+    devolve (confirmado pela SEMF em 02/10/2026) e que só aparece dentro do QR
+    do próprio PDF — circular. O gerador da Receita quebra o círculo porque
+    parte do XML, que a emissão já tem na mão.
+
+    ⛔ NUNCA LEVANTA EXCEÇÃO, e isso é o ponto mais importante da função. Ela
+    roda DEPOIS de a nota existir na prefeitura: um erro aqui não pode derrubar
+    o fluxo nem marcar como falha uma emissão que deu certo. Serviço fora do ar
+    vira `None`, e o `send_nota.py` cai no link — que é exatamente o
+    comportamento de antes desta função. O pior caso é voltar ao que era.
+    """
+    xml = nota.get("xml")
+    if not xml:
+        return None
+    try:
+        import requests
+        r = requests.post(DANFSE_URL, data=xml.encode("utf-8"),
+                          headers={"Content-Type": "application/xml"},
+                          timeout=30)
+        r.raise_for_status()
+        if not r.content.startswith(b"%PDF"):
+            raise RuntimeError("resposta não é PDF (%s)"
+                               % r.headers.get("Content-Type"))
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_bytes(r.content)
+        return destino
+    except Exception as ex:
+        # Aviso no stderr, que o agent-runner loga; o resumo não mente dizendo
+        # que anexou o que não anexou.
+        print("  aviso: DANFSE da nota %s falhou (%s) — segue por link"
+              % (nota.get("numero"), str(ex)[:120]), file=sys.stderr)
+        return None
+
+
 def load_next_rps():
     if RPS_STATE.exists():
         return int(json.loads(RPS_STATE.read_text()).get("next_rps", 1))
@@ -211,6 +257,11 @@ def emitir_via_dps(escolhidos, pfx, pwd, chave_match):
             "chave_acesso": chave,
             "rps_numero": chave_match[i],   # chave de casamento do main(), NÃO o nDPS
             "ndps": ndps,
+            # ⛔ O XML da NFS-e, que já está aqui e antes era jogado fora depois
+            # de extrair o número. É ele que vira PDF no `danfse_pdf()` — sem
+            # isto seria preciso uma segunda ida à API (consulta_nfse) para
+            # buscar o que a resposta da emissão já tinha trazido.
+            "xml": api.ungzip_b64(xml_nfse) if xml_nfse else None,
         })
 
     DPS_STATE.write_text(json.dumps({"next_ndps": next_ndps + len(escolhidos)}))
@@ -334,8 +385,8 @@ def main():
             # ficam no repo, sem nada os alimentando, para o dia em que a SEMF
             # implementar o DANFSE nacional (hoje 501).
             chave = n.get("chave_acesso") or ""
-            pdf_path = None
-            if not chave:
+            pdf_path = danfse_pdf(n, ATTACH_DIR / pdf_name)
+            if not chave and not pdf_path:
                 # Sem chave não há como o paciente achar a nota. Não inventa
                 # link: entra como pendência para a recepção resolver à mão.
                 pdf_pendentes.append((x["paciente"], n["numero"]))

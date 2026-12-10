@@ -60,7 +60,9 @@ Não emita nada nesta fase. Só apresente.
 python3 /workspace/group/scripts/nfse_emitir_pipeline.py "SELEÇÃO"
 ```
 
-Emite as notas selecionadas em produção, baixa os PDFs e **agenda o envio automático** do PDF pro WhatsApp de cada paciente. Encaminhe o resumo que o script imprimir.
+Emite as notas selecionadas em produção, gera o **PDF do DANFSE** e **agenda o envio automático** do PDF pro WhatsApp de cada paciente. Encaminhe o resumo que o script imprimir.
+
+⚠️ **O PDF voltou em 10/12/2026.** Desde a migração para DPS o paciente recebia só um link da consulta nacional e precisava consultar no site — o DANFSE do portal municipal exige `codigoVerificacao`, que a API de DPS não devolve. O gerador oficial da Receita Federal quebra esse círculo partindo do XML, que a emissão já tem na mão. Se o serviço estiver fora do ar, a mensagem **volta a sair por link** — nunca falha a emissão.
 
 ⚠️ **Rode o script SEMPRE, em todo pedido de emissão.** Nunca responda sobre emissão a partir do que aconteceu antes nesta conversa. Em 05/10/2026 pediram `1` duas vezes: na segunda o agente respondeu *"o erro persiste"* **sem chamar nenhuma ferramenta** — e estava errado, porque entre as duas tentativas o emissor havia sido trocado. Uma tentativa anterior não prevê a seguinte: configuração, cadastro na prefeitura e lista de pendentes mudam entre uma e outra.
 
