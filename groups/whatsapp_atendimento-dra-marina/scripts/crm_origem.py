@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """De ONDE o lead veio, lido pela frase com que ele abriu a conversa.
 
-⛔ POR QUE A FRASE SERVE DE ORIGEM. Link `wa.me/...?text=...` e o botão
-"Enviar mensagem" do Instagram/Facebook chegam com a primeira mensagem JÁ
+⛔ POR QUE A FRASE SERVE DE ORIGEM. Link `wa.me/...?text=...` (é o que o
+Google Ads usa) e o botão "Enviar mensagem" do Instagram/Facebook chegam com a
+primeira mensagem JÁ
 ESCRITA. A pessoa só aperta enviar. Então a frase de abertura é, de fato, a
 assinatura do lugar de onde ela clicou — de graça, retroativo, sem instrumentar
 nada.
@@ -95,17 +96,23 @@ PRE_PREENCHIDAS = [
      'CTA da Meta ("Enviar mensagem" em post ou anúncio)'),
     ("Olá! Posso saber mais informações sobre isto?",
      "CTA da Meta (variante)"),
-    # ⚠️ "texto próprio" é o que o DADO sustenta: a frase repete 39 vezes
-    # idêntica, logo é pré-preenchida, logo alguém a escreveu numa colocação.
-    # ONDE, o dado não diz, e a primeira versão deste arquivo afirmava
-    # "link wa.me" como se soubesse. O perfil medido (06/10 a 09/12, 24 dias
-    # distintos, ~0,6/dia, sem pico) é de colocação PERMANENTE — bio, site,
-    # Google Meu Negócio —, não de campanha; a CTA da Meta, em contraste,
-    # disparou em novembro. Quem identifica de verdade é o `ad_referrals.jsonl`:
-    # clique de superfície da Meta tende a trazer `contextInfo`, e `wa.me` cru
-    # de site tende a NÃO trazer nada — a ausência também é assinatura.
+    # ⛔ GOOGLE ADS, dito pelo Thiago em 10/12/2026. O dado só sustentava
+    # "é pré-preenchida" (39 repetições idênticas); o perfil medido — 06/10 a
+    # 09/12, 24 dias distintos, ~0,6/dia, sem pico — batia com colocação
+    # permanente, e era até onde a medição ia.
+    #
+    # ⛔ A CONSEQUÊNCIA IMPORTANTE: tráfego de Google Ads NUNCA vai aparecer no
+    # `ad_referrals.jsonl`. Click-to-WhatsApp é produto da Meta; anúncio do
+    # Google manda para uma URL `wa.me`, que não carrega metadado de referral
+    # nenhum. Então, para o Google, ESTA FRASE É O ÚNICO INSTRUMENTO — não é
+    # paliativo até a captura funcionar, é definitivo. Inverte o que eu disse
+    # antes, que a captura era o sinal melhor e a frase o quebra-galho.
+    #
+    # Daí a disciplina do `?text=` valer mais para o Google que para a Meta:
+    # uma frase distinta por campanha ou grupo de anúncios é o único jeito de
+    # dividir o tráfego pago do Google por dentro.
     ("Olá! Quero marcar minha consulta!",
-     "texto próprio (colocação ainda não identificada)"),
+     "Google Ads (tráfego PAGO)"),
 ]
 MAPA_PRE = {f: r for f, r in PRE_PREENCHIDAS}
 
