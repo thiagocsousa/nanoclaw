@@ -172,17 +172,18 @@ def classifica(texto):
     """(bucket, rótulo) da frase de abertura."""
     t = normaliza(texto)
     if t in MAPA_PRE:
-        return "link", MAPA_PRE[t]
+        return "link", MAPA_PRE[t], t
     for prefixo, rotulo in PREFIXOS:
         if t.startswith(prefixo):
             # Sufixo curto: o rótulo tem de caber na coluna, senão o
             # relatório trunca justamente a parte que distingue a linha.
-            return "link", rotulo + " [editada]"
+            # A frase mostrada é o PREFIXO, porque o resto varia por pessoa.
+            return "link", rotulo + " [editada]", prefixo + "..."
     if SISTEMA.search(t):
-        return "sistema", "aviso do WhatsApp Business (não é lead)"
+        return "sistema", "aviso do WhatsApp Business (não é lead)", ""
     if SAUDACAO.match(t):
-        return "digitou", "saudação (oi / bom dia / boa tarde)"
-    return "outra", t[:70] if t else "(sem texto)"
+        return "digitou", "saudação (oi / bom dia / boa tarde)", ""
+    return "outra", t[:70] if t else "(sem texto)", ""
 
 
 def primeiras_mensagens(desde):
@@ -273,7 +274,7 @@ def main():
     for k, (ts, texto) in prim.items():
         if k in nao_lead:
             continue
-        bucket, rotulo = classifica(texto)
+        bucket, rotulo, frase = classifica(texto)
         st = ag.get(k)
         r = refs.get(k, {})
         linhas.append({
@@ -283,6 +284,7 @@ def main():
                 ts.replace("Z", "+00:00")).strftime("%G-S%V"),
             "bucket": bucket,
             "origem": rotulo,
+            "frase": frase,
             "agendou": st or "",
             "sem_status": st is None,
             "primeira_mensagem": normaliza(texto)[:120],
@@ -312,7 +314,7 @@ def main():
 
     por_rotulo = defaultdict(lambda: [0, 0, 0])  # pessoas, agendou, sem_status
     for r in linhas:
-        c = por_rotulo[(r["bucket"], r["origem"])]
+        c = por_rotulo[(r["bucket"], r["origem"], r["frase"])]
         c[0] += 1
         c[1] += 1 if r["agendou"] == "sim" else 0
         c[2] += 1 if r["sem_status"] else 0
@@ -322,13 +324,19 @@ def main():
         ("digitou", "DIGITOU A PRÓPRIA ABERTURA"),
         ("sistema", "NÃO É LEAD (aviso de plataforma)"),
     ]:
-        itens = sorted(((k[1], v) for k, v in por_rotulo.items()
-                        if k[0] == bucket), key=lambda x: -x[1][0])
+        itens = sorted(((k[1], k[2], v) for k, v in por_rotulo.items()
+                        if k[0] == bucket), key=lambda x: -x[2][0])
         if not itens:
             continue
         print("  %s" % titulo)
-        for rotulo, (p, a, s) in itens:
+        for rotulo, frase, (p, a, s) in itens:
             print(linha_tabela(rotulo, p, a, s))
+            # ⛔ A FRASE LITERAL, embaixo do rótulo. É a trilha de auditoria da
+            # tabela inteira: o rótulo é interpretação (minha, ou do Thiago),
+            # a frase é o dado. Sem ela, ninguém consegue conferir se a origem
+            # atribuída corresponde ao que a pessoa realmente mandou.
+            if frase:
+                print('        "%s"' % frase)
 
     outras = sorted(((k[1], v) for k, v in por_rotulo.items()
                      if k[0] == "outra"), key=lambda x: -x[1][0])
