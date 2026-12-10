@@ -175,10 +175,11 @@ describe('referralDeMensagem', () => {
 /**
  * ⛔ `ad_referrals.jsonl` NÃO pode passar por `appendGroupJsonl`, porque
  * aquele caminho chama `rotateJsonl`, que poda tudo acima de
- * `JSONL_RETENTION_MS` = 48 horas. Atribuição serve para comparar coorte ao
- * longo de meses: podar em 48h apagaria exatamente o produto, e calado.
+ * política de `rotacao-jsonl.ts` — e um arquivo sem entrada própria cai no
+ * padrão de 48 horas. Atribuição serve para comparar coorte ao longo de meses:
+ * podar em 48h apagaria exatamente o produto, e calado.
  */
-describe('o arquivo de origem não entra na rotação de 48h', () => {
+describe('o arquivo de origem não entra na poda padrão', () => {
   const fonte = fs.readFileSync(
     path.join(import.meta.dirname, 'channels/whatsapp.ts'),
     'utf-8',

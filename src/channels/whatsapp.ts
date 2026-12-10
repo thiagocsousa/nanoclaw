@@ -46,6 +46,7 @@ import {
   transcreveAudio,
 } from '../audio-transcribe.js';
 import { readEnvFile } from '../env.js';
+import { politicaDeRotacao } from '../rotacao-jsonl.js';
 import {
   referralDeMensagem,
   temAlgumSinal,
@@ -88,10 +89,14 @@ import { registerChannel, type ChannelOpts } from './registry.js';
 
 const GROUP_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000;
 // Rotação dos jsonl de captura (ver rotateJsonl): só checa de vez em quando pra
-// não dar statSync a cada mensagem, e guarda 48h — o monitor só olha 12h.
+// não dar statSync a cada mensagem.
+//
+// ⛔ QUANTO SE GUARDA MUDOU DE LUGAR, em 10/12/2026, para `rotacao-jsonl.ts`.
+// Era uma constante só, de 48h, dimensionada quando o único leitor do
+// `atendimento_sla.jsonl` olhava 12 horas. O CRM passou a ler 70 dias do mesmo
+// arquivo e a poda de 48h estava a semanas de apagá-los em silêncio. O porquê
+// inteiro, e por que subir a global seria errado, estão lá.
 const JSONL_ROTATE_CHECK_EVERY = 200;
-const JSONL_ROTATE_MAX_BYTES = 4 * 1024 * 1024;
-const JSONL_RETENTION_MS = 48 * 60 * 60 * 1000;
 const waLogger = {
   level: 'info',
   trace: (...args: unknown[]) => logger.debug({ args }, 'baileys trace'),
@@ -890,7 +895,8 @@ export class WhatsAppChannel implements Channel {
    * tabela de origem.
    *
    * ⛔ NAO USA `appendGroupJsonl`, e isto e deliberado. Aquele caminho chama
-   * `rotateJsonl`, que PODA por `JSONL_RETENTION_MS` = 48 HORAS. Atribuicao
+   * `rotateJsonl`, que PODA pela politica de `rotacao-jsonl.ts` — e um arquivo
+   * sem entrada propria cai no padrao de 48 HORAS. Atribuicao
    * existe para comparar coorte ao longo de meses; passar por lá hoje seria
    * inofensivo só por coincidência (o arquivo nunca chegaria aos 4 MB que
    * disparam a checagem), e no dia em que chegasse apagaria calado justamente
@@ -1199,9 +1205,10 @@ export class WhatsAppChannel implements Channel {
     const counter = (this.jsonlAppends[file] =
       (this.jsonlAppends[file] ?? 0) + 1);
     if (counter % JSONL_ROTATE_CHECK_EVERY !== 0) return;
+    const politica = politicaDeRotacao(file);
     try {
-      if (fs.statSync(target).size < JSONL_ROTATE_MAX_BYTES) return;
-      const cutoff = Date.now() - JSONL_RETENTION_MS;
+      if (fs.statSync(target).size < politica.tetoBytes) return;
+      const cutoff = Date.now() - politica.retencaoMs;
       const kept = fs
         .readFileSync(target, 'utf-8')
         .split('\n')
