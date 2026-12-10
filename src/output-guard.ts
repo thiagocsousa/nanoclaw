@@ -621,7 +621,9 @@ const RX_TELEFONE = /\(?\b(?:0?\d{2})\)?\s?9?\d{4}[-\s]?\d{4}\b/g;
  * ⚠️ A lista sai do `_telefones_autorizados` do templates.json, não daqui.
  * Hardcodar o número em dois lugares é como ele fica desatualizado num deles.
  */
-function autorizados(tabela?: { telefonesAutorizados?: string[] }): Set<string> {
+function autorizados(tabela?: {
+  telefonesAutorizados?: string[];
+}): Set<string> {
   return new Set(
     (tabela?.telefonesAutorizados || []).map((t) => t.replace(/\D/g, '')),
   );

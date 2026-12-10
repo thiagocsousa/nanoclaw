@@ -96,7 +96,11 @@ import {
   wantsOutputGuard,
 } from './output-guard.js';
 import { humanDelayMs, sleep, wantsHumanCadence } from './human-cadence.js';
-import { carregaTabela, mensagensDe, telefonesAutorizados } from './templates.js';
+import {
+  carregaTabela,
+  mensagensDe,
+  telefonesAutorizados,
+} from './templates.js';
 import {
   CONVERSA_VIVA_MS,
   dentroDoExpediente,
