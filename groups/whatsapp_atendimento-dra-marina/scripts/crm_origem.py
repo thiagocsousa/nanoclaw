@@ -1,0 +1,333 @@
+#!/usr/bin/env python3
+"""De ONDE o lead veio, lido pela frase com que ele abriu a conversa.
+
+⛔ POR QUE A FRASE SERVE DE ORIGEM. Link `wa.me/...?text=...` e o botão
+"Enviar mensagem" do Instagram/Facebook chegam com a primeira mensagem JÁ
+ESCRITA. A pessoa só aperta enviar. Então a frase de abertura é, de fato, a
+assinatura do lugar de onde ela clicou — de graça, retroativo, sem instrumentar
+nada.
+
+Medido em 10/12/2026 sobre 01/10–10/12: 213 pessoas abriram com a CTA da Meta e
+3% agendaram, contra 40–60% de quem digitou a própria saudação. 39% do volume
+entra por um funil de 3%.
+
+⛔ O LIMITE, E ELE É SÉRIO: a frase identifica o MECANISMO, não a rede. "Olá!
+Posso ter mais informações sobre isso?" é o texto que a Meta pré-preenche no
+botão de post E de anúncio — junta Instagram orgânico, Instagram pago e
+Facebook num balde só. Para separar de verdade é preciso um `?text=` distinto
+por colocação (bio, story, cada anúncio, Google Meu Negócio, site). Esta tabela
+mede o que existe hoje; ela não inventa uma separação que o dado não tem.
+
+⚠️ BUCKET POR FRASE EXATA, NÃO POR FREQUÊNCIA. A primeira versão agrupava
+"frase que repete 3 vezes ou mais" e isso varria "Bom dia" (22), "Boa tarde"
+(20) e "Oi" (5) para dentro de "assinatura de link" — saudação humana comum,
+não texto pré-preenchido. O título inteiro (3% contra 40%) depende dessa
+divisão estar certa, então ela é feita contra as frases conhecidas, uma a uma.
+
+⚠️ O BUCKET "DIGITOU" NÃO É SÓ LEAD NOVO: ali entra paciente antigo voltando,
+confirmação de consulta, pergunta de resultado. A comparação é injusta a favor
+dele. A diferença é grande demais para ser só isso, mas não é limpa — e o
+aviso sai no relatório, não só aqui, porque quem lê o número não leu o
+cabeçalho.
+
+O status de agendamento NÃO é recalculado aqui: sai do `crm_interesse.csv` que
+o `crm_tabela.py` produz, que já embute a janela de HOJE+150 dias e a curadoria
+de não-lead. Em troca, o CSV é um retrato — e a idade dele aparece no
+relatório, com a contagem de quem escreveu depois e ficou sem status.
+
+Uso:
+    python3 crm_origem.py              # a tabela
+    python3 crm_origem.py --semana     # a mesma coisa, semana a semana
+    python3 crm_origem.py --csv        # uma linha por pessoa, para revisar
+    python3 crm_origem.py --desde 2026-11-01
+"""
+import csv
+import json
+import re
+import sys
+import time
+from collections import defaultdict
+from datetime import date, datetime
+from pathlib import Path
+
+GRUPO = Path("/workspace/group")
+SLA = GRUPO / "atendimento_sla.jsonl"
+TABELA = GRUPO / "crm_interesse.csv"
+REFERRALS = GRUPO / "ad_referrals.jsonl"
+SAIDA = GRUPO / "crm_origem.csv"
+
+
+def chave(tel):
+    """55 + DDD + 8 últimos. Faz 12 e 13 dígitos do mesmo celular baterem.
+
+    ⚠️ QUARTA CÓPIA, de propósito. É idêntica à de `crm_tabela.py`,
+    `crm_fila.py` e `crm_sinais.py`, e `src/crm-chave-copias.test.ts` cobra que
+    continuem iguais. Um módulo novo que só este script importasse daria quatro
+    definições onde havia três — e o risco real não é a cópia, é uma delas
+    divergir. Não "melhore" para comparar o número inteiro: metade dos
+    cadastros tem o 9º dígito e metade não, e comparar string crua racha a
+    mesma pessoa em duas linhas.
+    """
+    d = "".join(c for c in str(tel or "") if c.isdigit())
+    if len(d) < 10:
+        return None
+    if not d.startswith("55"):
+        d = "55" + d
+    return "55" + d[2:4] + d[-8:]
+
+
+def normaliza(texto):
+    """Espaço colapsado. NÃO mexe em acento nem em caixa: a frase
+    pré-preenchida chega sempre igual, e normalizar demais aproximaria textos
+    que são de origens diferentes."""
+    return re.sub(r"\s+", " ", (texto or "")).strip()
+
+
+# As frases que o próprio WhatsApp/Meta preenche. Cada entrada é
+# (frase exata, rótulo, de onde vem).
+#
+# ⚠️ Lista FECHADA e conferida à mão. Uma frase nova aparecendo nas redes não
+# entra aqui sozinha — ela cai em "outra abertura", que é o lugar honesto para
+# o que ninguém classificou ainda. Por isso o relatório mostra as aberturas
+# mais comuns que sobraram: é de lá que sai a próxima linha desta tabela.
+PRE_PREENCHIDAS = [
+    ("Olá! Posso ter mais informações sobre isso?",
+     'CTA da Meta ("Enviar mensagem" em post ou anúncio)'),
+    ("Olá! Posso saber mais informações sobre isto?",
+     "CTA da Meta (variante)"),
+    ("Olá! Quero marcar minha consulta!",
+     "link wa.me com texto próprio"),
+]
+MAPA_PRE = {f: r for f, r in PRE_PREENCHIDAS}
+
+# Saudação que uma PESSOA digita. Tem de ser a mensagem quase inteira — "bom
+# dia, queria saber o valor" não é saudação, é pergunta de preço.
+SAUDACAO = re.compile(
+    r"^(oi+|ol[áa]+|opa|e?\s*a[ií]|bo[am]\s*(dia|tarde|noite)|boa|sim|n[ãa]o)"
+    r"[\s!.,?❤️🙏😊👍]*$", re.I)
+
+
+def classifica(texto):
+    """(bucket, rótulo) da frase de abertura."""
+    t = normaliza(texto)
+    if t in MAPA_PRE:
+        return "link", MAPA_PRE[t]
+    if SAUDACAO.match(t):
+        return "digitou", "saudação (oi / bom dia / boa tarde)"
+    return "outra", t[:70] if t else "(sem texto)"
+
+
+def primeiras_mensagens(desde):
+    """telefone -> (timestamp, texto) da PRIMEIRA mensagem que a pessoa mandou."""
+    prim = {}
+    for linha in SLA.open(encoding="utf-8"):
+        try:
+            m = json.loads(linha)
+        except Exception:
+            continue
+        if m.get("direction") != "in":
+            continue
+        ts = m.get("timestamp") or ""
+        if ts[:10] < desde:
+            continue
+        k = chave(m.get("phone") or (m.get("jid") or "").split("@")[0])
+        if not k:
+            continue
+        if k not in prim or ts < prim[k][0]:
+            prim[k] = (ts, m.get("text") or "")
+    return prim
+
+
+def status_agendamento():
+    """telefone -> 'sim'/'nao', e o conjunto de quem gente marcou como não-lead.
+
+    Devolve ({}, set(), None) se o CSV não existe — a tabela ainda sai, só sem
+    a coluna de conversão. Melhor meia tabela que exceção.
+    """
+    if not TABELA.exists():
+        return {}, set(), None
+    ag, nao_lead = {}, set()
+    with TABELA.open(encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            k = chave(r.get("telefone"))
+            if not k:
+                continue
+            if (r.get("suspeita_nao_lead") or "").lower() == "sim":
+                nao_lead.add(k)
+                continue
+            ag[k] = (r.get("agendou") or "nao").lower()
+    return ag, nao_lead, TABELA.stat().st_mtime
+
+
+def referrals_por_telefone():
+    """telefone -> atribuição de anúncio, quando houver. Ver `src/ctwa.ts`."""
+    if not REFERRALS.exists():
+        return {}
+    out = {}
+    for linha in REFERRALS.open(encoding="utf-8"):
+        try:
+            r = json.loads(linha)
+        except Exception:
+            continue
+        k = chave(r.get("phone") or (r.get("jid") or "").split("@")[0])
+        if k:
+            out.setdefault(k, r)
+    return out
+
+
+def idade(mtime):
+    if not mtime:
+        return "ausente"
+    h = (time.time() - mtime) / 3600
+    return "há %.0f h" % h if h >= 1 else "há %.0f min" % (h * 60)
+
+
+def pct(n, tot):
+    return "%3.0f%%" % (100.0 * n / tot) if tot else "  -"
+
+
+def linha_tabela(rotulo, pessoas, agendou, sem_status, largura=52):
+    conv = pct(agendou, pessoas - sem_status) if pessoas > sem_status else "  -"
+    return "    %-*s %4d  %4d  %s" % (largura, rotulo[:largura], pessoas,
+                                      agendou, conv)
+
+
+def main():
+    desde = "2026-10-01"
+    if "--desde" in sys.argv:
+        desde = sys.argv[sys.argv.index("--desde") + 1]
+
+    prim = primeiras_mensagens(desde)
+    ag, nao_lead, mtime = status_agendamento()
+    refs = referrals_por_telefone()
+
+    linhas = []
+    for k, (ts, texto) in prim.items():
+        if k in nao_lead:
+            continue
+        bucket, rotulo = classifica(texto)
+        st = ag.get(k)
+        r = refs.get(k, {})
+        linhas.append({
+            "telefone": k,
+            "primeiro_contato": ts[:10],
+            "semana": datetime.fromisoformat(
+                ts.replace("Z", "+00:00")).strftime("%G-S%V"),
+            "bucket": bucket,
+            "origem": rotulo,
+            "agendou": st or "",
+            "sem_status": st is None,
+            "primeira_mensagem": normaliza(texto)[:120],
+            "ad_source_id": r.get("source_id", ""),
+            "ad_source_app": r.get("source_app", ""),
+            "utm_source": r.get("utm_source", ""),
+        })
+
+    total = len(linhas)
+    sem_status_total = sum(1 for r in linhas if r["sem_status"])
+
+    print()
+    print("ORIGEM DOS LEADS, PELA FRASE DE ABERTURA")
+    print("  janela ..... %s a %s" % (desde, date.today().isoformat()))
+    print("  pessoas .... %d (já fora os não-lead revisados por gente)" % total)
+    print("  agendamento. crm_interesse.csv, %s" % idade(mtime))
+    if sem_status_total:
+        # ⛔ Estes NÃO desaparecem da tabela. Some do CSV quem escreveu depois
+        # de ele ser gerado; deixar essa gente cair fora em silêncio seria
+        # medir o funil de ontem e chamar de hoje.
+        print("  ⚠️  %d pessoa(s) escreveram DEPOIS do CSV e estão sem status "
+              "de agendamento" % sem_status_total)
+        print("      (contam no volume, não contam na conversão; rode "
+              "crm_tabela.py para atualizar)")
+    print()
+    print("    %-52s %4s  %4s  %s" % ("", "gente", "marc", "conv"))
+
+    por_rotulo = defaultdict(lambda: [0, 0, 0])  # pessoas, agendou, sem_status
+    for r in linhas:
+        c = por_rotulo[(r["bucket"], r["origem"])]
+        c[0] += 1
+        c[1] += 1 if r["agendou"] == "sim" else 0
+        c[2] += 1 if r["sem_status"] else 0
+
+    for bucket, titulo in [
+        ("link", "FRASE PRÉ-PREENCHIDA (veio de link ou de botão)"),
+        ("digitou", "DIGITOU A PRÓPRIA ABERTURA"),
+    ]:
+        itens = sorted(((k[1], v) for k, v in por_rotulo.items()
+                        if k[0] == bucket), key=lambda x: -x[1][0])
+        if not itens:
+            continue
+        print("  %s" % titulo)
+        for rotulo, (p, a, s) in itens:
+            print(linha_tabela(rotulo, p, a, s))
+
+    outras = sorted(((k[1], v) for k, v in por_rotulo.items()
+                     if k[0] == "outra"), key=lambda x: -x[1][0])
+    if outras:
+        p = sum(v[0] for _, v in outras)
+        a = sum(v[1] for _, v in outras)
+        s = sum(v[2] for _, v in outras)
+        print("  OUTRA ABERTURA (texto próprio, não classificado)")
+        print(linha_tabela("%d aberturas distintas" % len(outras), p, a, s))
+        # ⚠️ É daqui que sai a próxima linha de PRE_PREENCHIDAS: uma frase nova
+        # posta nas redes aparece primeiro como repetição aqui dentro.
+        repetidas = [(r, v) for r, v in outras if v[0] >= 3]
+        if repetidas:
+            print("      repetem 3x+ (candidatas a frase de link, conferir):")
+            for rotulo, (p2, a2, s2) in repetidas[:5]:
+                print("        %4dx  %s" % (p2, rotulo))
+
+    print()
+    print("  ⚠️  \"DIGITOU\" NÃO É SÓ LEAD NOVO: ali entra paciente antigo")
+    print("      voltando, confirmação de consulta e pergunta de resultado.")
+    print("      A comparação é injusta a favor dele.")
+    print("  ⛔ A frase diz o MECANISMO, não a rede: a CTA da Meta é a mesma")
+    print("      para Instagram orgânico, Instagram pago e Facebook. Separar")
+    print("      exige um ?text= distinto por colocação.")
+
+    print()
+    print("ATRIBUIÇÃO DE ANÚNCIO (ad_referrals.jsonl)")
+    if not refs:
+        print("  ainda sem dados — a captura foi ligada em 10/12/2026 e só")
+        print("  vale para frente. Ver src/ctwa.ts.")
+    else:
+        com = [r for r in linhas if r["ad_source_id"] or r["utm_source"]]
+        print("  %d pessoa(s) com atribuição de verdade" % len(com))
+        porad = defaultdict(lambda: [0, 0])
+        for r in com:
+            k = r["ad_source_id"] or ("utm:" + r["utm_source"])
+            porad[k][0] += 1
+            porad[k][1] += 1 if r["agendou"] == "sim" else 0
+        for k, (p, a) in sorted(porad.items(), key=lambda x: -x[1][0]):
+            print("    %-52s %4d  %4d  %s" % (k[:52], p, a, pct(a, p)))
+
+    if "--semana" in sys.argv:
+        print()
+        print("SEMANA A SEMANA — quanto do volume entra por link")
+        print("    %-10s %5s %5s %6s   %s" %
+              ("semana", "gente", "link", "%link", "conv link / conv digitou"))
+        porsem = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+        for r in linhas:
+            c = porsem[r["semana"]][r["bucket"]]
+            c[0] += 1
+            c[1] += 1 if r["agendou"] == "sim" else 0
+        for sem in sorted(porsem):
+            b = porsem[sem]
+            tot = sum(v[0] for v in b.values())
+            lk, dg = b.get("link", [0, 0]), b.get("digitou", [0, 0])
+            print("    %-10s %5d %5d %6s   %s / %s" %
+                  (sem, tot, lk[0], pct(lk[0], tot),
+                   pct(lk[1], lk[0]), pct(dg[1], dg[0])))
+
+    if "--csv" in sys.argv:
+        linhas.sort(key=lambda r: r["primeiro_contato"])
+        with SAIDA.open("w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(linhas[0].keys()))
+            w.writeheader()
+            w.writerows(linhas)
+        print()
+        print("  CSV: %s (%d linhas)" % (SAIDA, len(linhas)))
+    print()
+
+
+main()
