@@ -156,7 +156,7 @@ export function telefonesAutorizados(t?: Tabela): string[] {
   const m = t?._telefones_autorizados || {};
   return Object.entries(m)
     .filter(([k]) => !k.startsWith('_'))
-    .map(([, v]) => v)
+    .map(([, v]) => (v === 'env:TELEFONE_MEDICA' ? telefoneDaMedica() : v))
     .filter((v) => typeof v === 'string' && /\d/.test(v));
 }
 
@@ -165,6 +165,24 @@ export const VALORES: Record<string, string> = {
   valor_consulta: '430,00',
   valor_desconto: '300,00',
 };
+
+/**
+ * O contato profissional da médica, que sai só na queixa clínica fora do
+ * expediente.
+ *
+ * ⛔ VEM DA ENV, não do repositório. Este repo é PÚBLICO (fork de
+ * `nanocoai/nanoclaw`), e celular em repo público vira alvo de raspagem. O
+ * Thiago autorizou passar o número a PACIENTE que relata queixa — não
+ * publicá-lo. Eu já tinha escrito o número no template e empurrado antes de
+ * perceber a diferença, em 10/12/2026.
+ *
+ * ⚠️ Sem a env, a função devolve string vazia e `telefonesAutorizados` fica
+ * vazia — então o texto com o slot vazio NÃO teria telefone, e a guarda nem
+ * precisaria agir. Falha fecha.
+ */
+export function telefoneDaMedica(): string {
+  return (process.env.TELEFONE_MEDICA || '').trim();
+}
 
 export const FECHO = 'Ajudo em algo mais?';
 
@@ -307,7 +325,10 @@ function preenche(
 ): { texto: string; faltando: string[] } {
   const faltando: string[] = [];
   const cheio = texto.replace(/\{(\w+)\}/g, (_, nome: string) => {
-    const v = slots[nome] ?? VALORES[nome];
+    const v =
+      nome === 'telefone_medica'
+        ? telefoneDaMedica()
+        : (slots[nome] ?? VALORES[nome]);
     if (v === undefined) {
       faltando.push(nome);
       return `{${nome}}`;

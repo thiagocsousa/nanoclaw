@@ -102,14 +102,33 @@ describe('os textos de escalonamento', () => {
       // ⛔ "Só um instante" é promessa de que alguém vem agora. Fora do
       // expediente ninguém vem, e esse texto já vazou para 5 pacientes reais.
       expect(texto, nome).not.toMatch(/s[óo] um instante/i);
-      const temFone = /\d{4}[-\s]?\d{4}/.test(texto);
-      expect(temFone, `${nome} não devia trazer telefone`).toBe(
+      // Nenhum texto traz número literal; o clínico traz o SLOT.
+      expect(/\d{4}[-\s]?\d{4}/.test(texto), nome).toBe(false);
+      expect(texto.includes('{telefone_medica}'), nome).toBe(
         nome === 'clinico',
       );
     }
     // O número do texto tem de ser o MESMO que a tabela autoriza — senão a
     // própria guarda bloquearia a resposta.
-    const autorizado = t._telefones_autorizados.dra_marina_profissional;
-    expect(t.intencoes.clinico.textos[0]).toContain(autorizado);
+    // ⛔ O número NÃO está no repositório — ele é público. O template usa o
+    // slot e o valor vem da env `TELEFONE_MEDICA`. O que se cobra aqui é que
+    // os dois lados continuem concordando: slot no texto, marcador na lista.
+    expect(t._telefones_autorizados.dra_marina_profissional).toBe(
+      'env:TELEFONE_MEDICA',
+    );
+    expect(t.intencoes.clinico.textos[0]).toContain('{telefone_medica}');
+    // E que nenhum número literal tenha voltado para os TEXTOS. (O JSON
+    // inteiro não serve: os comentários em prosa citam datas, e varrer tudo
+    // dava falso positivo — foi o que aconteceu na primeira versão.)
+    // ⚠️ URLs saem antes da checagem: os templates de endereço trazem link do
+    // Google Maps com `cid=` de 19 dígitos, e a regex de telefone casava com um
+    // pedaço dele. Falso positivo meu, não telefone. (A guarda de produção não
+    // cai nisso porque exige fronteira de palavra no fim, e o CID continua em
+    // dígito.)
+    const todosOsTextos = Object.values(t.intencoes as Record<string, any>)
+      .flatMap((v) => [...(v.textos || []), ...(v.textos_sem_slot || [])])
+      .join(' ')
+      .replace(/https?:\/\/\S+/g, '');
+    expect(todosOsTextos).not.toMatch(/\d{4}[-\s]?\d{4}/);
   });
 });

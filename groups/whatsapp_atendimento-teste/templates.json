@@ -12,9 +12,9 @@
     "abaixo_do_limiar": "trata como DESCONHECIDO e escala. Silêncio seguro em vez de palpite."
   },
   "_telefones_autorizados": {
-    "_sobre": "Os UNICOS telefones que podem sair numa resposta. O output-guard bloqueia qualquer outro, sem excecao: um numero escrito pelo modelo pode ser o de outro paciente, e em 04/10/2026 eu inventei um telefone da clinica e o escrevi no FAQ como fato. Aqui o numero nao e escrito pelo modelo, e constante de template aprovado pelo Thiago - por isso pode.",
-    "_quando_mudar": "Mudou o numero da Dra. Marina? Troque AQUI e no texto da intencao clinico. So este arquivo autoriza.",
-    "dra_marina_profissional": "86 99963-5479"
+    "_sobre": "Os UNICOS telefones que podem sair numa resposta. O output-guard bloqueia qualquer outro, sem excecao: um numero escrito pelo modelo pode ser o de outro paciente, e em 04/10/2026 eu inventei um telefone da clinica e o escrevi no FAQ como fato.",
+    "_onde_fica_o_numero": "NAO aqui. Este repositorio e PUBLICO, e numero de celular em repo publico vira alvo de raspagem. O valor vem da env TELEFONE_MEDICA, e o template usa o slot {telefone_medica}. Sem a env, a intencao clinico cai no texto geral, sem telefone - falha fecha.",
+    "dra_marina_profissional": "env:TELEFONE_MEDICA"
   },
   "intencoes": {
     "abertura": {
@@ -576,7 +576,7 @@
       "urgente": true,
       "fecho": false,
       "textos": [
-        "Entendo, e isso precisa de avaliação. Não consigo te ajudar com isso no momento, se for urgente o contato profissional da Dra. Marina é 86 99963-5479. Se puder esperar, a recepção responde a partir das 7h30."
+        "Entendo, e isso precisa de avaliação. Não consigo te ajudar com isso no momento, se for urgente o contato profissional da Dra. Marina é {telefone_medica}. Se puder esperar, a recepção responde a partir das 7h30."
       ]
     },
     "duvida_clinica": {
