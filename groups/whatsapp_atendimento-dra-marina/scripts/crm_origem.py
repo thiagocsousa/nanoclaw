@@ -93,9 +93,18 @@ def normaliza(texto):
 # mais comuns que sobraram: é de lá que sai a próxima linha desta tabela.
 PRE_PREENCHIDAS = [
     ("Olá! Posso ter mais informações sobre isso?",
-     'CTA da Meta ("Enviar mensagem" em post ou anúncio)'),
+     "Olá! Posso ter mais informações sobre ",
+     'CTA da Meta ("Enviar mensagem" em post/anúncio)'),
+    # ⚠️ O QUE É ESTA "VARIANTE": não se sabe, e com 2 pessoas o dado não tem
+    # como dizer. "saber/isto" em vez de "ter/isso" é a cara de outra tabela de
+    # strings da própria Meta — superfície diferente, build de app diferente ou
+    # locale pt-PT em vez de pt-BR —, mas isso é hipótese, não medição. O que o
+    # dado DESCARTA: não é colocação ativa. Duas pessoas em dois meses, 03/11 e
+    # 12/11, nada antes e nada depois. Quem resolver isto é o
+    # `ad_referrals.jsonl`, se a próxima chegada trouxer `contextInfo`.
     ("Olá! Posso saber mais informações sobre isto?",
-     "CTA da Meta (variante)"),
+     "Olá! Posso saber mais informações sobre ",
+     "CTA da Meta? (2 pessoas, origem NÃO confirmada)"),
     # ⛔ GOOGLE ADS, dito pelo Thiago em 10/12/2026. O dado só sustentava
     # "é pré-preenchida" (39 repetições idênticas); o perfil medido — 06/10 a
     # 09/12, 24 dias distintos, ~0,6/dia, sem pico — batia com colocação
@@ -105,16 +114,35 @@ PRE_PREENCHIDAS = [
     # `ad_referrals.jsonl`. Click-to-WhatsApp é produto da Meta; anúncio do
     # Google manda para uma URL `wa.me`, que não carrega metadado de referral
     # nenhum. Então, para o Google, ESTA FRASE É O ÚNICO INSTRUMENTO — não é
-    # paliativo até a captura funcionar, é definitivo. Inverte o que eu disse
-    # antes, que a captura era o sinal melhor e a frase o quebra-galho.
+    # paliativo até a captura funcionar, é definitivo.
     #
     # Daí a disciplina do `?text=` valer mais para o Google que para a Meta:
     # uma frase distinta por campanha ou grupo de anúncios é o único jeito de
     # dividir o tráfego pago do Google por dentro.
     ("Olá! Quero marcar minha consulta!",
+     "Olá! Quero marcar ",
      "Google Ads (tráfego PAGO)"),
 ]
-MAPA_PRE = {f: r for f, r in PRE_PREENCHIDAS}
+MAPA_PRE = {f: r for f, _, r in PRE_PREENCHIDAS}
+
+# ⛔ O TEXTO PRÉ-PREENCHIDO É EDITÁVEL, e eu só descobri ao investigar a
+# variante (10/12/2026). Quatro pessoas apagaram ou completaram a frase antes
+# de enviar:
+#
+#   "Olá! Posso ter mais informações sobre isso?qual o endereço?"
+#   "Olá! Posso ter mais informações sobre a cirurgia para para de usar óculos"
+#   "Olá! Posso ter mais informações sobre isso? qual valor da avaliação"
+#   "Olá! Posso ter mais informações sobre isso? Estou muito curioso sobre ..."
+#
+# Elas vinham do MESMO anúncio e caíam em "outra abertura", o que subcontava a
+# Meta. Por isso o casamento por PREFIXO estável — o trecho que o remetente não
+# tem motivo para digitar à mão.
+#
+# ⚠️ Linha SEPARADA, não somada à de cima, e de propósito: quem se deu o
+# trabalho de completar a pergunta demonstrou intenção que quem só apertou
+# enviar não demonstrou. Com 4 pessoas não se conclui nada; o instrumento
+# existe para quando houver 40.
+PREFIXOS = [(pre, rot) for _, pre, rot in PRE_PREENCHIDAS]
 
 # Saudação que uma PESSOA digita. Tem de ser a mensagem quase inteira — "bom
 # dia, queria saber o valor" NÃO é saudação, é pergunta de preço, e tem de cair
@@ -145,6 +173,11 @@ def classifica(texto):
     t = normaliza(texto)
     if t in MAPA_PRE:
         return "link", MAPA_PRE[t]
+    for prefixo, rotulo in PREFIXOS:
+        if t.startswith(prefixo):
+            # Sufixo curto: o rótulo tem de caber na coluna, senão o
+            # relatório trunca justamente a parte que distingue a linha.
+            return "link", rotulo + " [editada]"
     if SISTEMA.search(t):
         return "sistema", "aviso do WhatsApp Business (não é lead)"
     if SAUDACAO.match(t):
@@ -221,7 +254,7 @@ def pct(n, tot):
     return "%3.0f%%" % (100.0 * n / tot) if tot else "  -"
 
 
-def linha_tabela(rotulo, pessoas, agendou, sem_status, largura=52):
+def linha_tabela(rotulo, pessoas, agendou, sem_status, largura=58):
     conv = pct(agendou, pessoas - sem_status) if pessoas > sem_status else "  -"
     return "    %-*s %4d  %4d  %s" % (largura, rotulo[:largura], pessoas,
                                       agendou, conv)
@@ -275,7 +308,7 @@ def main():
         print("      (contam no volume, não contam na conversão; rode "
               "crm_tabela.py para atualizar)")
     print()
-    print("    %-52s %4s  %4s  %s" % ("", "gente", "marc", "conv"))
+    print("    %-58s %4s  %4s  %s" % ("", "gente", "marc", "conv"))
 
     por_rotulo = defaultdict(lambda: [0, 0, 0])  # pessoas, agendou, sem_status
     for r in linhas:
@@ -335,7 +368,7 @@ def main():
             porad[k][0] += 1
             porad[k][1] += 1 if r["agendou"] == "sim" else 0
         for k, (p, a) in sorted(porad.items(), key=lambda x: -x[1][0]):
-            print("    %-52s %4d  %4d  %s" % (k[:52], p, a, pct(a, p)))
+            print("    %-58s %4d  %4d  %s" % (k[:58], p, a, pct(a, p)))
 
     if "--semana" in sys.argv:
         print()
