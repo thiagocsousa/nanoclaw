@@ -68,6 +68,7 @@ const PAIRING_NUMBER =
   '558681512111';
 import { getLastGroupSync, setLastGroupSync, updateChatName } from '../db.js';
 import { primeiraVez } from '../janela-de-ids.js';
+import { dentroDoExpediente, wantsSoForaDoExpediente } from '../expediente.js';
 import { logger } from '../logger.js';
 import { PrimeiroOpen } from '../primeiro-open.js';
 import { VigiaDeDescriptografia } from '../vigia-descriptografia.js';
@@ -768,6 +769,17 @@ export class WhatsAppChannel implements Channel {
   ): Promise<void> {
     const folder = this.opts.dmObservacaoFolder;
     if (!folder) return;
+    // ⛔ A TRAVA DE HORÁRIO MORA AQUI, e não no laço de mensagens.
+    //
+    // Eu a tinha posto em `expedienteSegura` (index.ts), que governa o laço —
+    // e a DM observada NÃO passa por lá: ela vira turno por este caminho, no
+    // canal. Resultado, visto pelo Thiago 15 minutos depois de ligar: a Lara
+    // respondendo às 11h55, dentro do expediente, quando a decisão dele foi
+    // "dentro do expediente quem atende é gente".
+    //
+    // Nada chegou a paciente — a retenção é outra camada e segurou — mas o
+    // grupo de revisão encheu de resposta que não deveria existir.
+    if (wantsSoForaDoExpediente(folder) && dentroDoExpediente()) return;
     // ⛔ SÓ mensagem NOVA. "Só queria para mensagens novas, tanto de pacientes
     // antigos quanto de novos" (Thiago, 19/10/2026).
     //

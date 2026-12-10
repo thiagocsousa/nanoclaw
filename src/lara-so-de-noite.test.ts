@@ -132,3 +132,43 @@ describe('os textos de escalonamento', () => {
     expect(todosOsTextos).not.toMatch(/\d{4}[-\s]?\d{4}/);
   });
 });
+
+describe('a DM observada respeita o horário', () => {
+  /**
+   * ⛔ Este teste existe porque a trava estava no LUGAR ERRADO e o Thiago viu
+   * em produção: 15 minutos depois de ligar, a Lara respondendo às 11h55.
+   *
+   * Eu a tinha posto em `expedienteSegura` (index.ts), que governa o laço de
+   * mensagens — e a DM observada não passa por lá, vira turno no canal, em
+   * `processaDmsEmObservacao`. Duas portas para o mesmo quarto, e eu tranquei
+   * só uma.
+   */
+  it('o canal consulta a mesma trava que o laço', async () => {
+    const { readFileSync } = await import('fs');
+    const path = await import('path');
+    const canal = readFileSync(
+      path.join(import.meta.dirname, 'channels', 'whatsapp.ts'),
+      'utf-8',
+    );
+    // ⚠️ Ancorar na ASSINATURA, não no nome: a primeira ocorrência do nome é
+    // uma menção num comentário acima de um helper, e o teste media o
+    // comentário em vez do método. Falso negativo meu, na primeira versão.
+    const inicio = canal.indexOf('private async processaDmsEmObservacao(');
+    expect(inicio, 'método não encontrado').toBeGreaterThan(0);
+    const corpo = canal.slice(inicio);
+    const ate = corpo.slice(0, corpo.indexOf('\n  private ', 10));
+    expect(ate).toContain('wantsSoForaDoExpediente');
+    expect(ate).toContain('dentroDoExpediente');
+  });
+
+  it('e o laço de mensagens continua com a dele', async () => {
+    const { readFileSync } = await import('fs');
+    const path = await import('path');
+    const idx = readFileSync(
+      path.join(import.meta.dirname, 'index.ts'),
+      'utf-8',
+    );
+    const f = idx.slice(idx.indexOf('function expedienteSegura'));
+    expect(f.slice(0, f.indexOf('\n}'))).toContain('wantsSoForaDoExpediente');
+  });
+});
