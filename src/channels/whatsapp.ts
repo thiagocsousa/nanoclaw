@@ -46,6 +46,11 @@ import {
   transcreveAudio,
 } from '../audio-transcribe.js';
 import { readEnvFile } from '../env.js';
+import {
+  referralDeMensagem,
+  temAlgumSinal,
+  type ReferralDeAnuncio,
+} from '../ctwa.js';
 
 const envConfig = readEnvFile(['WHATSAPP_PAIRING_NUMBER', 'WHATSAPP_QR_FILE']);
 
@@ -551,6 +556,7 @@ export class WhatsAppChannel implements Channel {
         // confirmação de consulta, e observação não pode custar isso.
         await this.captureInboundReplies(messages);
         await this.captureSlaTimeline(messages);
+        await this.captureAdReferrals(messages);
         // ⛔ GRUPO REGISTRADO TAMBÉM É GRAVADO AQUI, desde 16/11/2026.
         //
         // Até esta linha existir, o grupo dependia de UMA conta conseguir
@@ -874,6 +880,88 @@ export class WhatsAppChannel implements Channel {
         logger.warn({ err }, 'observação: falhou ao processar DM');
       }
     }
+  }
+
+  /**
+   * De qual anuncio/link veio a conversa. Ver `src/ctwa.ts` para o porque.
+   *
+   * Grava `ad_referrals.jsonl` na pasta do grupo dono — uma linha por chegada
+   * COM atribuicao. O arquivo e esparso de proposito: nao e log de mensagem, e
+   * tabela de origem.
+   *
+   * ⛔ NAO USA `appendGroupJsonl`, e isto e deliberado. Aquele caminho chama
+   * `rotateJsonl`, que PODA por `JSONL_RETENTION_MS` = 48 HORAS. Atribuicao
+   * existe para comparar coorte ao longo de meses; passar por lá hoje seria
+   * inofensivo só por coincidência (o arquivo nunca chegaria aos 4 MB que
+   * disparam a checagem), e no dia em que chegasse apagaria calado justamente
+   * o histórico que é o produto. Cresce sem teto por decisão: uma linha tem
+   * ~300 bytes, então cem cliques por dia são ~11 MB por ano.
+   *
+   * ⚠️ NUNCA responde, NUNCA aciona o agente, NUNCA fala com paciente. É log.
+   */
+  private async captureAdReferrals(
+    messages: import('@whiskeysockets/baileys').WAMessage[],
+  ): Promise<void> {
+    const folder = this.opts.groupFolderOwner;
+    if (!folder) return;
+    for (const msg of messages) {
+      try {
+        // Só quem CHEGA tem origem. O eco da própria clínica não tem anúncio.
+        if (msg.key.fromMe) continue;
+        const rawJid = msg.key.remoteJid;
+        if (!rawJid || rawJid === 'status@broadcast') continue;
+        const chatJid = await this.chatJidDeEntrada(msg);
+        if (!chatJid.endsWith('@s.whatsapp.net')) continue; // só individual
+        const ref = referralDeMensagem(msg, chatJid);
+        if (!ref) continue;
+        // ⛔ Dedup por `key.id`, mesmo motivo do SLA: o `messages.upsert`
+        // reentrega a mesma mensagem (medido: 8 a 12 vezes), e referral
+        // gravado duas vezes conta o anúncio duas vezes.
+        if (!ref.id || !this.novoNoReferral(ref.id)) continue;
+        if (!temAlgumSinal(ref)) {
+          // Chegou `contextInfo` e veio SEM atribuição. Não é linha de tabela,
+          // mas é a prova de que o campo é lido — distingue "ninguém clicou em
+          // anúncio" de "o baileys não popula nada", que é o modo de falha em
+          // que a captura nasce inerte.
+          logger.debug(
+            { jid: chatJid, portador: ref.portador },
+            'ctwa: contextInfo sem atribuição',
+          );
+          continue;
+        }
+        this.appendReferralJsonl(folder, ref);
+        logger.info(
+          {
+            jid: chatJid,
+            source_type: ref.source_type,
+            source_id: ref.source_id,
+            entry_source: ref.entry_source,
+            utm_source: ref.utm_source,
+          },
+          'ctwa: origem capturada',
+        );
+      } catch (err) {
+        logger.warn({ err }, 'captureAdReferrals: falhou para uma mensagem');
+      }
+    }
+  }
+
+  /** Ids já gravados como referral. Mesmo raciocínio de teto do `slaIds`. */
+  private referralIds = new Set<string>();
+  private static readonly REFERRAL_IDS_MAX = 2000;
+
+  private novoNoReferral(id: string): boolean {
+    return primeiraVez(this.referralIds, id, WhatsAppChannel.REFERRAL_IDS_MAX);
+  }
+
+  /** Append puro, sem rotação. Ver o ⛔ em `captureAdReferrals`. */
+  private appendReferralJsonl(folder: string, ref: ReferralDeAnuncio): void {
+    const dir = path.join(GROUPS_DIR, folder);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.appendFileSync(
+      path.join(dir, 'ad_referrals.jsonl'),
+      JSON.stringify(ref) + '\n',
+    );
   }
 
   private async captureSlaTimeline(
