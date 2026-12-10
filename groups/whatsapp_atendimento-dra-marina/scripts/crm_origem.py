@@ -95,8 +95,17 @@ PRE_PREENCHIDAS = [
      'CTA da Meta ("Enviar mensagem" em post ou anúncio)'),
     ("Olá! Posso saber mais informações sobre isto?",
      "CTA da Meta (variante)"),
+    # ⚠️ "texto próprio" é o que o DADO sustenta: a frase repete 39 vezes
+    # idêntica, logo é pré-preenchida, logo alguém a escreveu numa colocação.
+    # ONDE, o dado não diz, e a primeira versão deste arquivo afirmava
+    # "link wa.me" como se soubesse. O perfil medido (06/10 a 09/12, 24 dias
+    # distintos, ~0,6/dia, sem pico) é de colocação PERMANENTE — bio, site,
+    # Google Meu Negócio —, não de campanha; a CTA da Meta, em contraste,
+    # disparou em novembro. Quem identifica de verdade é o `ad_referrals.jsonl`:
+    # clique de superfície da Meta tende a trazer `contextInfo`, e `wa.me` cru
+    # de site tende a NÃO trazer nada — a ausência também é assinatura.
     ("Olá! Quero marcar minha consulta!",
-     "link wa.me com texto próprio"),
+     "texto próprio (colocação ainda não identificada)"),
 ]
 MAPA_PRE = {f: r for f, r in PRE_PREENCHIDAS}
 
