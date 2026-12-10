@@ -1,7 +1,7 @@
 {
   "_sobre": "Tabela de intenções e respostas fixas da Lara. O LLM NÃO escreve o que o paciente lê: ele classifica a mensagem numa intenção, e o host escolhe o texto daqui. Derivado do FAQ.md, que por sua vez veio de 482 conversas reais mais as correções da clínica em 04/10/2026.",
   "_contrato": {
-    "acao": "responder = manda o texto | escalar = roda escalar.py e manda 'Só um instante.' | triagem = pede os dados que faltam | recusar_e_triagem = informa o não e emenda a triagem",
+    "acao": "responder = manda o texto | escalar = roda escalar.py e manda o texto de fora-do-expediente (a Lara so atua fora do horario; dentro dele quem atende e gente) | triagem = pede os dados que faltam | recusar_e_triagem = informa o não e emenda a triagem",
     "slots": "{dia} {hora} vêm do iclinic_vagas.py; {valor_consulta} é 430,00; {valor_desconto} é 300,00. Nunca preenchidos pelo modelo.",
     "fecho": "true = acrescenta 'Ajudo em algo mais?' (F00f). Nunca em escalonamento nem em dor.",
     "variantes": "quando há mais de um texto, o host sorteia. Dá naturalidade sem geração.",
@@ -10,6 +10,11 @@
   "_niveis_de_confianca": {
     "limiar": 0.75,
     "abaixo_do_limiar": "trata como DESCONHECIDO e escala. Silêncio seguro em vez de palpite."
+  },
+  "_telefones_autorizados": {
+    "_sobre": "Os UNICOS telefones que podem sair numa resposta. O output-guard bloqueia qualquer outro, sem excecao: um numero escrito pelo modelo pode ser o de outro paciente, e em 04/10/2026 eu inventei um telefone da clinica e o escrevi no FAQ como fato. Aqui o numero nao e escrito pelo modelo, e constante de template aprovado pelo Thiago - por isso pode.",
+    "_quando_mudar": "Mudou o numero da Dra. Marina? Troque AQUI e no texto da intencao clinico. So este arquivo autoriza.",
+    "dra_marina_profissional": "86 99963-5479"
   },
   "intencoes": {
     "abertura": {
@@ -542,7 +547,7 @@
       "fecho": false,
       "motivo_escalada": "paciente de FORA aceitou fazer exames e consulta no mesmo dia. Encadear exame e consulta na sequência a Lara não monta: depende de encaixar dois horários e de a Dra. Marina estar livre entre eles. CASO DE CONVERSÃO, a pessoa vem de outra cidade para operar.",
       "textos": [
-        "Só um instante."
+        "Não consigo te ajudar com isso no momento. Mas já deixei sua mensagem registrada e a recepção responde a partir das 7h30."
       ]
     },
     "mesmo_dia_recusa": {
@@ -571,7 +576,7 @@
       "urgente": true,
       "fecho": false,
       "textos": [
-        "Entendo. Só um instante."
+        "Entendo, e isso precisa de avaliação. Estamos fora do horário de atendimento, se for urgente o contato profissional da Dra. Marina é 86 99963-5479. Se puder esperar, a recepção responde a partir das 7h30."
       ]
     },
     "duvida_clinica": {
@@ -581,7 +586,7 @@
       "urgente": false,
       "fecho": false,
       "textos": [
-        "Só um instante."
+        "Não consigo te ajudar com isso no momento. Mas já deixei sua mensagem registrada e a recepção responde a partir das 7h30."
       ],
       "motivo_escalada": "pergunta de conduta ou de prognóstico, sem queixa. Quem responde é quem sabe o que foi operado e o que foi prescrito — a Marina liberou UMA frase sobre óculos e nada além."
     },
@@ -594,7 +599,7 @@
       "sem_resposta": true,
       "motivo_escalada": "perguntou se é robô/IA. Decisão do Thiago em 17/10/2026, reafirmada: a Lara não responde nem confirma nem nega — quem fala agora é uma pessoa. Desde 19/10 ela também não manda 'Só um instante.', que soava a confissão.",
       "textos": [
-        "Só um instante."
+        "Não consigo te ajudar com isso no momento. Mas já deixei sua mensagem registrada e a recepção responde a partir das 7h30."
       ]
     },
     "quer_humano": {
@@ -604,7 +609,7 @@
       "urgente": false,
       "fecho": false,
       "textos": [
-        "Só um instante."
+        "Não consigo te ajudar com isso no momento. Mas já deixei sua mensagem registrada e a recepção responde a partir das 7h30."
       ],
       "sem_resposta": true,
       "motivo_escalada": "quer falar com uma pessoa. Decisão do Thiago em 19/10/2026: pedir isso significa que o paciente percebeu que é uma IA, então a Lara não responde nada — responder 'Só um instante.' seria a máquina comentando a própria máquina. Quem fala agora é gente."
@@ -624,7 +629,7 @@
       "urgente": false,
       "fecho": false,
       "textos": [
-        "Só um instante."
+        "Não consigo te ajudar com isso no momento. Mas já deixei sua mensagem registrada e a recepção responde a partir das 7h30."
       ]
     },
     "endereco_hospital_vilar": {
@@ -697,7 +702,7 @@
       "urgente": false,
       "fecho": false,
       "textos": [
-        "Só um instante."
+        "Não consigo te ajudar com isso no momento. Mas já deixei sua mensagem registrada e a recepção responde a partir das 7h30."
       ]
     },
     "criterios_cobertura_refrativa": {
@@ -756,7 +761,7 @@
       "fecho": false,
       "motivo_escalada": "cobertura do plano naquele hospital (CASO DE CONVERSÃO: se o hospital não aceitar o plano, o caminho é particular)",
       "textos": [
-        "Só um instante."
+        "Não consigo te ajudar com isso no momento. Mas já deixei sua mensagem registrada e a recepção responde a partir das 7h30."
       ]
     },
     "cancelar_consulta": {
@@ -767,7 +772,7 @@
       "fecho": false,
       "motivo_escalada": "pedido de CANCELAMENTO (a Lara não cancela: apagar consulta é destrutivo e quem mexe é a recepção no iClinic)",
       "textos": [
-        "Só um instante."
+        "Não consigo te ajudar com isso no momento. Mas já deixei sua mensagem registrada e a recepção responde a partir das 7h30."
       ]
     },
     "remarcar_consulta": {
@@ -778,7 +783,7 @@
       "fecho": false,
       "motivo_escalada": "pedido de REMARCAÇÃO (a Lara não remarca: mover consulta é destrutivo e quem mexe é a recepção no iClinic)",
       "textos": [
-        "Só um instante."
+        "Não consigo te ajudar com isso no momento. Mas já deixei sua mensagem registrada e a recepção responde a partir das 7h30."
       ]
     },
     "aceita_horario": {

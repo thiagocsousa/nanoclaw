@@ -102,6 +102,34 @@ export const CONVERSA_VIVA_MS =
 /** Teresina. Sem horário de verão desde 2019, mas o IANA cuida disso. */
 const TZ = env('EXPEDIENTE_TZ', 'America/Fortaleza');
 
+/**
+ * Pastas que agem SÓ FORA do expediente — o inverso de `EXPEDIENTE_FOLDERS`.
+ *
+ * ⛔ Decisão do Thiago em 10/12/2026: *"Lara não vai atuar dentro do
+ * expediente, vai ser atendimento humano."* Dentro do horário quem responde é
+ * gente; a Lara cobre o buraco da noite e do fim de semana, onde hoje o lead
+ * recebe "não estamos disponíveis" e some.
+ *
+ * ⚠️ As duas listas se atropelavam e por isso esta existe. `EXPEDIENTE_FOLDERS`
+ * faz a pasta CALAR fora do horário — o que, para a Lara, é exatamente a janela
+ * em que ela deve falar. Com só aquela lista, não havia como expressar "só de
+ * noite": ou ela falava o dia todo, ou não falava nunca.
+ *
+ * Medido antes de decidir: 8% das mensagens de paciente chegam fora do
+ * expediente (7,1/dia), e o lead que chega nessa faixa converte 5% contra 24%
+ * de quem chega durante o dia.
+ */
+export function wantsSoForaDoExpediente(groupFolder?: string): boolean {
+  if (!groupFolder) return false;
+  // Lido a cada chamada, não cacheado em const: o `.env` muda sem rebuild e
+  // um Set congelado no import faria a configuração parecer aplicada sem estar.
+  return env('FORA_DO_EXPEDIENTE_FOLDERS')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .includes(groupFolder);
+}
+
 export function wantsExpediente(groupFolder?: string): boolean {
   return !!groupFolder && FOLDERS.has(groupFolder);
 }

@@ -96,10 +96,11 @@ import {
   wantsOutputGuard,
 } from './output-guard.js';
 import { humanDelayMs, sleep, wantsHumanCadence } from './human-cadence.js';
-import { mensagensDe } from './templates.js';
+import { carregaTabela, mensagensDe, telefonesAutorizados } from './templates.js';
 import {
   CONVERSA_VIVA_MS,
   dentroDoExpediente,
+  wantsSoForaDoExpediente,
   podeResponder,
   wantsExpediente,
 } from './expediente.js';
@@ -514,6 +515,20 @@ function expedienteSegura(
   chatJid: string,
   pendentes: number,
 ): boolean {
+  // ⛔ O INVERSO: pasta que só age FORA do expediente cala DENTRO dele.
+  // Decisão do Thiago (10/12/2026): dentro do horário quem atende é gente.
+  // Vem antes de `wantsExpediente` porque as duas listas se excluem — uma pasta
+  // nas duas seria contradição, e aqui a regra mais específica ganha.
+  if (wantsSoForaDoExpediente(group.folder)) {
+    if (dentroDoExpediente()) {
+      logger.info(
+        { chatJid, folder: group.folder, mensagens: pendentes },
+        'dentro do expediente: quem atende é humano, pasta silenciada',
+      );
+      return true;
+    }
+    return false;
+  }
   if (!wantsExpediente(group.folder)) return false;
   const abertaEm = conversaAbertaEm(group.folder, chatJid, CONVERSA_VIVA_MS);
   if (podeResponder(abertaEm)) {
@@ -799,6 +814,12 @@ async function processGroupMessages(chatJid: string): Promise<boolean> {
         const veredito = inspecionaSaida(paraEnviar, {
           agendouDeVerdade: agendouNesteTurno,
           intencao: intencaoDoTurno,
+          // Sem a tabela, nenhum telefone passa — o comportamento de sempre.
+          tabela: {
+            telefonesAutorizados: telefonesAutorizados(
+              carregaTabela(group.folder),
+            ),
+          },
         });
         const precisaAvisar = veredito.achados.some(
           (a) => a.nivel !== 'sanitize',

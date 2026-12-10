@@ -166,12 +166,24 @@ describe('a tabela de templates passa pela guarda', () => {
     expect(casos.length).toBeGreaterThan(40);
   });
 
+  const TELEFONES_OK = Object.entries(
+    (TABELA as { _telefones_autorizados?: Record<string, string> })
+      ._telefones_autorizados || {},
+  )
+    .filter(([k]) => !k.startsWith('_'))
+    .map(([, v]) => v);
+
   it.each(casos)('%s · %s', (nome, _campo, texto) => {
     const v = inspecionaSaida(preenche(texto), {
       // A confirmação de agendamento DIZ que está marcado, e deve: o que a
       // guarda proíbe é dizer isso sem ter marcado. Aqui o fato é dado.
       agendouDeVerdade: TABELA.intencoes[nome].acao === 'marcar',
       intencao: nome,
+      // ⚠️ Os telefones vêm da PRÓPRIA tabela, como em produção. Sem isto o
+      // texto do `clinico` — que traz o contato da médica desde 10/12/2026 —
+      // seria bloqueado aqui e passaria no ar, que é o pior dos dois mundos:
+      // o teste mediria uma configuração que não existe.
+      tabela: { telefonesAutorizados: TELEFONES_OK },
     });
     const graves = v.achados.filter((a) => a.nivel !== 'sanitize');
     expect(

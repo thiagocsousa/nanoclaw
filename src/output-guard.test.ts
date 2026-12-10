@@ -626,6 +626,15 @@ describe('a guarda contra a tabela de templates aprovados', () => {
   // Textos de `acao: marcar` só saem DEPOIS de uma marcação confirmada pela
   // releitura da agenda — então é nessa condição que eles devem ser avaliados.
   // Avaliá-los fora dela testaria uma situação que não existe.
+  // Os telefones que a própria tabela autoriza — a mesma lista que o host
+  // passa à guarda em produção.
+  const autorizados = Object.entries(
+    (tabela as { _telefones_autorizados?: Record<string, string> })
+      ._telefones_autorizados || {},
+  )
+    .filter(([k]) => !k.startsWith('_'))
+    .map(([, v]) => v);
+
   const casos: Array<[string, string, boolean]> = [];
   for (const [nome, d] of Object.entries(tabela.intencoes)) {
     for (const bruto of d.textos ?? []) {
@@ -651,7 +660,14 @@ describe('a guarda contra a tabela de templates aprovados', () => {
 
   it('NENHUM texto aprovado é bloqueado', () => {
     for (const [nome, t, agendou] of casos) {
-      const v = inspecionaSaida(t, { agendouDeVerdade: agendou });
+      // ⚠️ A tabela entra AQUI porque é o que a produção faz (`index.ts`
+      // passa `telefonesAutorizados`). Sem ela o texto do `clinico`, que traz
+      // o contato da médica, seria bloqueado — e o teste estaria medindo uma
+      // configuração que não existe no ar.
+      const v = inspecionaSaida(t, {
+        agendouDeVerdade: agendou,
+        tabela: { telefonesAutorizados: autorizados },
+      });
       const motivos = v.achados
         .filter((a) => a.nivel === 'block')
         .map((a) => `${a.regra}: "${a.trecho}"`);

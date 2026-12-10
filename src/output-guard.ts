@@ -604,6 +604,34 @@ const RX_CPF = /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/;
  */
 const RX_TELEFONE = /\(?\b(?:0?\d{2})\)?\s?9?\d{4}[-\s]?\d{4}\b/g;
 
+/**
+ * Os ÚNICOS telefones que podem sair, e de onde eles vêm.
+ *
+ * ⛔ A regra continua sendo "nenhum telefone na saída". A exceção não é para um
+ * número, é para uma ORIGEM: número que está na tabela de templates não foi
+ * escrito pelo modelo — é constante de texto aprovado por gente. O que a regra
+ * sempre quis impedir é o modelo DIGITAR um número, porque o que ele digita
+ * pode ser o de outro paciente, e porque em 04/10/2026 eu inventei o telefone
+ * da clínica e o escrevi no FAQ como fato.
+ *
+ * Entrou em 10/12/2026: o Thiago pediu que a queixa clínica fora do expediente
+ * passe o contato profissional da Dra. Marina. Sem isto a resposta inteira era
+ * bloqueada pela própria guarda.
+ *
+ * ⚠️ A lista sai do `_telefones_autorizados` do templates.json, não daqui.
+ * Hardcodar o número em dois lugares é como ele fica desatualizado num deles.
+ */
+function autorizados(tabela?: { telefonesAutorizados?: string[] }): Set<string> {
+  return new Set(
+    (tabela?.telefonesAutorizados || []).map((t) => t.replace(/\D/g, '')),
+  );
+}
+
+/** Mesma forma do número, sem pontuação, para comparar "86 99963-5479" com "(86)99963-5479". */
+function soDigitos(s: string): string {
+  return s.replace(/\D/g, '');
+}
+
 // ---------------------------------------------------------------------------
 
 /**
@@ -621,6 +649,12 @@ export interface OpcoesDaInspecao {
    * paciente vai à clínica e não tem horário.
    */
   agendouDeVerdade?: boolean;
+  /**
+   * A tabela de templates do turno, só para saber quais telefones são
+   * autorizados. Sem ela, NENHUM telefone passa — que é o comportamento
+   * seguro e o de sempre.
+   */
+  tabela?: { telefonesAutorizados?: string[] };
   /**
    * A intenção que o host escolheu neste turno. Serve às frases que são erradas
    * em geral e certas numa intenção específica — hoje só a abertura (ver
@@ -682,7 +716,12 @@ export function inspecionaSaida(
       trecho: '(omitido)',
     });
   }
-  if (RX_TELEFONE.test(texto)) {
+  RX_TELEFONE.lastIndex = 0;
+  const ok = autorizados(opts.tabela);
+  const naoAutorizado = (texto.match(RX_TELEFONE) || []).filter(
+    (n) => !ok.has(soDigitos(n)),
+  );
+  if (naoAutorizado.length) {
     achados.push({
       regra: 'telefone',
       nivel: 'block',

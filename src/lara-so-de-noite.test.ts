@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+
+import { inspecionaSaida } from './output-guard.js';
+
+/**
+ * A Lara passa a atuar SÓ FORA do expediente (Thiago, 10/12/2026): dentro do
+ * horário quem atende é gente. Com isso, TODO escalonamento dela acontece fora
+ * do horário — e o "Só um instante." virou mentira, porque ninguém vem em
+ * seguida.
+ *
+ * ⛔ Esse texto já vazou para paciente real. Em 20/10/2026, com a observação
+ * ligada, 13 "Só um instante." chegaram a 5 pacientes; uma paciente que tinha
+ * escrito que o olho doía recebeu seis. O texto novo não promete presença
+ * imediata — diz quando a recepção responde.
+ */
+describe('escalonamento fora do expediente', () => {
+  const TABELA = {
+    telefonesAutorizados: ['86 99963-5479'],
+  };
+
+  it('o telefone da médica passa quando está autorizado', () => {
+    const texto =
+      'Entendo, e isso precisa de avaliação. Se for urgente o contato ' +
+      'profissional da Dra. Marina é 86 99963-5479.';
+    const v = inspecionaSaida(texto, { tabela: TABELA });
+    expect(v.achados.some((a) => a.regra === 'telefone')).toBe(false);
+    expect(v.bloqueado).toBe(false);
+  });
+
+  // ⛔ O que a guarda sempre existiu para impedir: um número que o modelo
+  // escreveu. Pode ser o de outro paciente.
+  it('qualquer OUTRO telefone continua bloqueado', () => {
+    for (const n of ['86 98888-7777', '(86) 3226-1619', '11 91234-5678']) {
+      const v = inspecionaSaida(`Ligue para ${n}`, { tabela: TABELA });
+      expect(
+        v.achados.some((a) => a.regra === 'telefone'),
+        n,
+      ).toBe(true);
+      expect(v.bloqueado, n).toBe(true);
+    }
+  });
+
+  // ⚠️ Sem a tabela nenhum número passa. É o comportamento de sempre, e é o
+  // que vale se a tabela falhar ao carregar — falha fecha, não abre.
+  it('sem tabela, nem o autorizado passa', () => {
+    const v = inspecionaSaida('o contato é 86 99963-5479', {});
+    expect(v.bloqueado).toBe(true);
+  });
+
+  it('o mesmo número em outra pontuação também passa', () => {
+    for (const n of ['(86) 99963-5479', '86999635479', '86 99963 5479']) {
+      const v = inspecionaSaida(`contato ${n}`, { tabela: TABELA });
+      expect(
+        v.achados.some((a) => a.regra === 'telefone'),
+        n,
+      ).toBe(false);
+    }
+  });
+});
+
+describe('a trava invertida de expediente', () => {
+  // Importa aqui dentro porque `wantsSoForaDoExpediente` lê o `.env` a cada
+  // chamada — o teste precisa mexer no `process.env` antes.
+  it('só vale para a pasta configurada, e é desligada por padrão', async () => {
+    const { wantsSoForaDoExpediente } = await import('./expediente.js');
+    delete process.env.FORA_DO_EXPEDIENTE_FOLDERS;
+    expect(wantsSoForaDoExpediente('whatsapp_atendimento-teste')).toBe(false);
+
+    process.env.FORA_DO_EXPEDIENTE_FOLDERS = 'whatsapp_atendimento-teste';
+    expect(wantsSoForaDoExpediente('whatsapp_atendimento-teste')).toBe(true);
+    // ⛔ A pasta do atendimento humano NUNCA pode cair nisto por engano.
+    expect(wantsSoForaDoExpediente('whatsapp_atendimento-dra-marina')).toBe(
+      false,
+    );
+    expect(wantsSoForaDoExpediente(undefined)).toBe(false);
+    delete process.env.FORA_DO_EXPEDIENTE_FOLDERS;
+  });
+});
+
+describe('os textos de escalonamento', () => {
+  it('nenhum promete presença imediata, e só o clínico traz telefone', async () => {
+    const { readFileSync } = await import('fs');
+    const path = await import('path');
+    const t = JSON.parse(
+      readFileSync(
+        path.join(
+          import.meta.dirname,
+          '..',
+          'groups',
+          'whatsapp_atendimento-teste',
+          'templates.json',
+        ),
+        'utf-8',
+      ),
+    );
+    const escalam = Object.entries(t.intencoes as Record<string, any>).filter(
+      ([, v]) => v.acao === 'escalar',
+    );
+    expect(escalam.length).toBeGreaterThanOrEqual(10);
+    for (const [nome, v] of escalam) {
+      const texto = (v.textos || [''])[0] as string;
+      // ⛔ "Só um instante" é promessa de que alguém vem agora. Fora do
+      // expediente ninguém vem, e esse texto já vazou para 5 pacientes reais.
+      expect(texto, nome).not.toMatch(/s[óo] um instante/i);
+      const temFone = /\d{4}[-\s]?\d{4}/.test(texto);
+      expect(temFone, `${nome} não devia trazer telefone`).toBe(
+        nome === 'clinico',
+      );
+    }
+    // O número do texto tem de ser o MESMO que a tabela autoriza — senão a
+    // própria guarda bloquearia a resposta.
+    const autorizado = t._telefones_autorizados.dra_marina_profissional;
+    expect(t.intencoes.clinico.textos[0]).toContain(autorizado);
+  });
+});

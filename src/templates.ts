@@ -139,6 +139,25 @@ export interface Intencao {
 export interface Tabela {
   intencoes: Record<string, Intencao>;
   _niveis_de_confianca?: { limiar?: number };
+  /**
+   * Telefones que PODEM sair numa resposta. O `output-guard` bloqueia qualquer
+   * outro. Vive no JSON e não no código porque é a mesma tabela que já guarda
+   * todo texto aprovado por gente — e porque o número precisa estar junto do
+   * texto que o contém, senão um muda sem o outro.
+   */
+  _telefones_autorizados?: Record<string, string>;
+}
+
+/**
+ * Só os VALORES do `_telefones_autorizados` — as chaves são rótulos e as que
+ * começam com `_` são comentário, não número.
+ */
+export function telefonesAutorizados(t?: Tabela): string[] {
+  const m = t?._telefones_autorizados || {};
+  return Object.entries(m)
+    .filter(([k]) => !k.startsWith('_'))
+    .map(([, v]) => v)
+    .filter((v) => typeof v === 'string' && /\d/.test(v));
 }
 
 /** Constantes de negócio. Não vêm do modelo, e mudá-las é editar uma linha. */
