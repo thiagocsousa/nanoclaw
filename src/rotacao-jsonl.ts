@@ -70,6 +70,19 @@ const POR_ARQUIVO: Record<string, PoliticaDeRotacao> = {
   // gatilho de 64 MB evita reescrever o arquivo inteiro sem necessidade — a
   // ~48 KB/dia, 64 MB são mais de três anos.
   'atendimento_sla.jsonl': { retencaoMs: 400 * DIA_MS, tetoBytes: 64 * MB },
+  // ⛔ ENTROU EM 11/12/2026 porque passou a ter leitor de horizonte longo: o
+  // resumo semanal (`resumo_semanal.py`) classifica o que cada pipeline
+  // mandou a partir do `preview` daqui, e compara semana contra semana.
+  //
+  // ⚠️ Hoje a poda de 48h NUNCA dispararia neste arquivo — ele tem ~109 KB e
+  // levaria décadas para cruzar os 4 MB do gatilho. Mas "nunca dispara" por
+  // coincidência de tamanho é exatamente o que eu disse ser inaceitável no
+  // `atendimento_sla.jsonl`, e seria incoerente aceitar aqui: a retenção tem
+  // de declarar a intenção, não depender de o arquivo ser pequeno.
+  'atendimento_dm_enviadas.jsonl': {
+    retencaoMs: 400 * DIA_MS,
+    tetoBytes: 64 * MB,
+  },
 };
 
 /** A política deste arquivo. Sem entrada própria, vale o padrão. */

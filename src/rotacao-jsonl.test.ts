@@ -27,14 +27,29 @@ describe('política de rotação por arquivo', () => {
     expect(p.retencaoMs).toBeGreaterThan(70 * DIA);
   });
 
+  // ⚠️ `atendimento_dm_enviadas.jsonl` SAIU desta lista em 11/12/2026, e a
+  // troca foi deliberada: ele deixou de ser só log de deduplicação quando o
+  // resumo semanal passou a classificar o que cada pipeline mandou a partir
+  // do `preview` dele. Este teste cobrava o estado antigo e falhou na
+  // mudança — que é o que ele existe para fazer. Quem reclassificar um
+  // arquivo tem de passar por aqui e dizer por quê.
   it('log de deduplicação continua em 48h', () => {
+    expect(politicaDeRotacao('atendimento_bot_sent.jsonl')).toEqual(
+      ROTACAO_PADRAO,
+    );
+    expect(ROTACAO_PADRAO.retencaoMs).toBe(48 * 60 * 60 * 1000);
+  });
+
+  // Quem tem leitor de horizonte longo precisa de retenção longa.
+  it('as fontes do resumo semanal sobrevivem a mais de um ano', () => {
     for (const f of [
-      'atendimento_bot_sent.jsonl',
+      'atendimento_sla.jsonl',
       'atendimento_dm_enviadas.jsonl',
     ]) {
-      expect(politicaDeRotacao(f), f).toEqual(ROTACAO_PADRAO);
+      expect(politicaDeRotacao(f).retencaoMs, f).toBeGreaterThanOrEqual(
+        400 * DIA,
+      );
     }
-    expect(ROTACAO_PADRAO.retencaoMs).toBe(48 * 60 * 60 * 1000);
   });
 
   it('arquivo desconhecido cai no padrão, não em retenção infinita', () => {

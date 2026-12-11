@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+"""O resumo da semana para quem é DONO da clínica. Só leitura, nada ao paciente.
+
+⛔ FALA DE MUDANÇA, NÃO DE ESTADO — e esta é a decisão de desenho inteira.
+
+O `sla_monitor.py` mandou 752 avisos em 70 dias e colheu 3 respostas. Um
+resumo semanal é a coisa mais fácil do mundo de transformar nisso: mesma
+tabela, números levemente diferentes, ignorada a partir da terceira semana. E
+digest ignorado é pior que digest nenhum, porque é justamente o artefato que
+sustenta a renovação da mensalidade.
+
+Então cada número vem com a variação contra a semana anterior, e o relatório
+ENCOLHE em semana parada em vez de repetir a tabela cheia. Se nada mudou, ele
+diz isso em três linhas.
+
+⛔ SÓ LEITURA. Nenhum `chatJid`, nenhuma origem na `DM_ALLOWED_ORIGINS`: fala
+com o GRUPO da clínica. É o que faz deste o produto de entrada sem risco —
+nada de WhatsApp a paciente, LGPD trivial. Se um dia ganhar caminho de envio,
+que seja decisão explícita de alguém, não deriva.
+
+Fontes, todas que já existem — nenhuma integração nova:
+  cnn.agenda ................ consultas, faltas, cancelamentos, cirurgias
+  atendimento_sla.jsonl ..... quem escreveu
+  crm_interesse.csv ......... quem marcou (⚠️ é retrato; a idade aparece)
+  atendimento_dm_enviadas.jsonl  o que cada pipeline mandou
+  ad_referrals.jsonl ........ atribuição de anúncio
+
+Uso:
+    python3 resumo_semanal.py            # imprime e manda ao grupo
+    python3 resumo_semanal.py --seco     # só imprime
+"""
+import csv
+import json
+import os
+import random
+import re
+import string
+import sys
+import time
+from collections import Counter
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import cnn
+
+GRUPO = Path("/workspace/group")
+SLA = GRUPO / "atendimento_sla.jsonl"
+ENVIADAS = GRUPO / "atendimento_dm_enviadas.jsonl"
+TABELA = GRUPO / "crm_interesse.csv"
+REFERRALS = GRUPO / "ad_referrals.jsonl"
+IPC_MESSAGES_DIR = Path("/workspace/ipc/messages")
+GROUP_FOLDER = "whatsapp_atendimento-dra-marina"
+
+# Assinatura de cada pipeline no texto que ele manda. Casar pelo começo da
+# mensagem é frágil se alguém reescrever o template — por isso o balde
+# "outras" existe e aparece no relatório: número alto ali quer dizer que uma
+# assinatura envelheceu, não que surgiu um pipeline novo.
+# ⚠️ CONFERIDAS CONTRA O QUE SAIU DE VERDADE, não escritas de cabeça. A
+# primeira versão errou duas: o retorno anual diz "faz MAIS DE um ano" (eu
+# tinha "faz um ano") e a auto-resposta do lembrete não tinha assinatura
+# nenhuma — juntas, 30% das mensagens caíam em "outras".
+#
+# É para isso que o balde "outras" existe e aparece no relatório: número alto
+# ali significa que uma assinatura envelheceu, não que surgiu pipeline novo.
+# Quem reescrever um template tem de passar por aqui.
+#
+# A ordem importa: casa a PRIMEIRA que bater.
+ASSINATURAS = [
+    ("lembrete de consulta", r"Passando para lembrar da sua consulta"),
+    ("auto-resposta do lembrete",
+     r"obrigado por confirmar|Obrigado pelo retorno"),
+    ("retorno de 1 ano", r"faz mais de um ano|faz um ano"),
+    ("avaliação no Google", r"maps\.app|avaliar.{0,20}Google|deixar sua avalia"),
+    ("aniversário", r"feliz anivers[áa]rio"),
+    ("nota fiscal", r"nota fiscal|NFS-e|DANFSE"),
+    ("pré-operatório", r"orienta[çc][õo]es pr[ée]-operat[óo]rias"),
+    ("pós-operatório", r"primeira noite|orienta[çc][õo]es p[óo]s-operat[óo]rias"),
+]
+
+
+def semana(ref):
+    """(segunda, domingo) da semana que CONTÉM `ref`."""
+    seg = ref - timedelta(days=ref.weekday())
+    return seg, seg + timedelta(days=6)
+
+
+def le_jsonl(p):
+    if not p.exists():
+        return []
+    out = []
+    for linha in p.open(encoding="utf-8"):
+        try:
+            out.append(json.loads(linha))
+        except Exception:
+            continue
+    return out
+
+
+def no_intervalo(ts, ini, fim):
+    try:
+        d = date.fromisoformat((ts or "")[:10])
+    except Exception:
+        return False
+    return ini <= d <= fim
+
+
+def var(a, b):
+    """Variação contra a semana anterior, como texto curto."""
+    d = a - b
+    if d == 0:
+        return "="
+    return "%+d" % d
+
+
+def rand_id(n=6):
+    return "".join(random.choices(string.ascii_lowercase + string.digits, k=n))
+
+
+def manda_ao_grupo(texto):
+    """⛔ Sem `chatJid`: vai para o GRUPO, nunca para paciente."""
+    IPC_MESSAGES_DIR.mkdir(parents=True, exist_ok=True)
+    fp = IPC_MESSAGES_DIR / ("%d-%s.json" % (int(time.time() * 1000), rand_id()))
+    tmp = Path(str(fp) + ".tmp")
+    tmp.write_text(json.dumps({
+        "type": "message",
+        "origin": "resumo_semanal",
+        "groupFolder": GROUP_FOLDER,
+        "text": texto,
+        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime()),
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.rename(fp)
+
+
+def metricas(ini, fim, evs, sla, enviadas, agendou):
+    """Tudo que o resumo sabe de UMA semana."""
+    na = [e for e in evs if no_intervalo(e.get("data"), ini, fim)]
+    m = {
+        "compareceu": sum(1 for e in na if e.get("status") == cnn.STATUS_COMPARECEU),
+        "faltou": sum(1 for e in na if e.get("status") == "FALTOU"),
+        "cancelou": sum(1 for e in na
+                        if e.get("status") in ("CANCELADO", "CANCELADO_PACIENTE")),
+    }
+    m["cirurgias"] = Counter(
+        p.get("nome") for e in na for p in (e.get("procedimentos") or [])
+        if (p.get("nome") or "").upper().startswith("CIRURGIA")
+        and e.get("status") == cnn.STATUS_COMPARECEU)
+
+    escreveram = {x.get("jid") for x in sla
+                  if x.get("direction") == "in"
+                  and no_intervalo(x.get("timestamp"), ini, fim)}
+    m["escreveram"] = len(escreveram)
+    # ⚠️ Conversão desta coorte: de quem escreveu na semana, quem consta como
+    # agendado no CSV. É retrato — quem escreveu e marcou depois da geração do
+    # CSV não aparece, e a idade do arquivo sai no cabeçalho por isso.
+    m["marcaram"] = sum(1 for j in escreveram
+                        if agendou.get(re.sub(r"\D", "", (j or "").split("@")[0])[-8:]))
+
+    env = [x for x in enviadas if no_intervalo(x.get("timestamp"), ini, fim)]
+    porpipe = Counter()
+    for x in env:
+        prev = x.get("preview") or ""
+        for nome, rx in ASSINATURAS:
+            if re.search(rx, prev, re.I):
+                porpipe[nome] += 1
+                break
+        else:
+            porpipe["outras"] += 1
+    m["enviadas"] = porpipe
+    m["enviadas_total"] = len(env)
+    return m
+
+
+def main():
+    seco = "--seco" in sys.argv
+    hoje = date.today()
+    # A semana FECHADA: se roda na segunda, resume a semana que acabou.
+    ini, fim = semana(hoje - timedelta(days=7))
+    pini, pfim = semana(hoje - timedelta(days=14))
+
+    evs = cnn.agenda(pini.isoformat(), fim.isoformat())
+    sla = le_jsonl(SLA)
+    enviadas = le_jsonl(ENVIADAS)
+    refs = le_jsonl(REFERRALS)
+
+    agendou, idade_csv = {}, None
+    if TABELA.exists():
+        idade_csv = (time.time() - TABELA.stat().st_mtime) / 3600
+        for r in csv.DictReader(TABELA.open(encoding="utf-8")):
+            d = re.sub(r"\D", "", r.get("telefone") or "")
+            if len(d) >= 8:
+                agendou[d[-8:]] = (r.get("agendou") or "").lower() == "sim"
+
+    a = metricas(ini, fim, evs, sla, enviadas, agendou)
+    b = metricas(pini, pfim, evs, sla, enviadas, agendou)
+
+    # ⛔ UMA SEMANA SEM EXPEDIENTE INVALIDA TODAS AS COMPARAÇÕES, não uma.
+    # A primeira versão suprimia o delta só no bloco de atendimento e deixava
+    # "+20 pessoas" e "+36 mensagens" comparando contra a mesma semana
+    # fechada — mesmo vício, dois lugares que eu não tinha pensado. Uma trava
+    # só, aplicada ao relatório inteiro, é mais honesta e não deixa buraco em
+    # bloco que eu venha a acrescentar depois.
+    base_vazia = (b["compareceu"] + b["faltou"] + b["cancelou"]) == 0
+
+    def d(atual, anterior):
+        """O delta, ou nada quando a linha de base não existe."""
+        return "" if base_vazia else " (%s)" % var(atual, anterior)
+
+    L = ["📊 *Semana de %s a %s*" % (ini.strftime("%d/%m"), fim.strftime("%d/%m"))]
+    if base_vazia:
+        L.append("_a semana anterior não teve expediente — sem comparações_")
+    L.append("")
+    L.append("*Atendimento*")
+    # ⛔ SEMANA ANTERIOR VAZIA NÃO É LINHA DE BASE. Medido em 11/12/2026: a
+    # semana de 23 a 29/11 tem ZERO consultas na agenda, entre semanas de 13 a
+    # 37 — clínica fechada. Contra ela, o resumo imprimia "+29", que é um
+    # número tecnicamente certo e totalmente enganoso. Um delta contra nada
+    # não é um delta, e basta um desses para o dono parar de confiar no
+    # relatório inteiro.
+    L.append("• %d compareceram%s · %d faltaram%s · %d cancelaram%s"
+             % (a["compareceu"], d(a["compareceu"], b["compareceu"]),
+                a["faltou"], d(a["faltou"], b["faltou"]),
+                a["cancelou"], d(a["cancelou"], b["cancelou"])))
+
+    L.append("")
+    L.append("*Quem escreveu*")
+    conv = (100.0 * a["marcaram"] / a["escreveram"]) if a["escreveram"] else 0
+    convb = (100.0 * b["marcaram"] / b["escreveram"]) if b["escreveram"] else 0
+    if base_vazia or not b["escreveram"]:
+        L.append("• %d pessoas · %d marcaram · %.0f%%"
+                 % (a["escreveram"], a["marcaram"], conv))
+    else:
+        L.append("• %d pessoas (%s) · %d marcaram · %.0f%% "
+                 "(semana anterior %.0f%%)"
+                 % (a["escreveram"], var(a["escreveram"], b["escreveram"]),
+                    a["marcaram"], conv, convb))
+
+    if a["cirurgias"]:
+        L.append("")
+        L.append("*Cirurgias*")
+        for nome, n in a["cirurgias"].most_common():
+            L.append("• %d %s" % (n, nome.replace("CIRURGIA ", "").title()))
+
+    novos_refs = [r for r in refs if no_intervalo(r.get("timestamp"), ini, fim)]
+    if novos_refs:
+        L.append("")
+        L.append("*Anúncios*")
+        for k, n in Counter(r.get("entry_app") or r.get("source_app") or "?"
+                            for r in novos_refs).most_common(3):
+            L.append("• %d vieram de %s" % (n, k))
+
+    if a["enviadas_total"]:
+        L.append("")
+        L.append("*O sistema mandou* %d mensagens%s"
+                 % (a["enviadas_total"],
+                    d(a["enviadas_total"], b["enviadas_total"])))
+        L.append("  " + " · ".join("%d %s" % (n, nome)
+                                   for nome, n in a["enviadas"].most_common()))
+
+    # ⚠️ O aviso de retrato, igual ao `crm_origem.py`. Sem ele, a conversão
+    # pode estar medindo o funil de ontem e sendo lida como o de hoje.
+    if idade_csv is not None and idade_csv > 30:
+        L.append("")
+        L.append("⚠️ _a conversão vem de um retrato de %.0f h atrás_" % idade_csv)
+
+    texto = "\n".join(L)
+    print(texto)
+    if not seco:
+        manda_ao_grupo(texto)
+    print(json.dumps({"wakeAgent": False}))
+
+
+try:
+    main()
+except Exception as e:
+    import traceback
+    tb = traceback.format_exc()
+    try:
+        manda_ao_grupo("❌ resumo_semanal.py quebrou:\n```\n%s\n```" % tb[-1200:])
+    except Exception:
+        pass
+    print(json.dumps({"wakeAgent": False, "data": {"error": str(e)}}))

@@ -228,6 +228,27 @@ Siga a seção "Lembrete de consulta" do seu CLAUDE.md: poste o resumo NO GRUPO.
 <internal>Auto-resposta fixa ao paciente que respondeu ao lembrete. O script envia uma mensagem padrão (confirmado / secretaria entra em contato) uma vez por paciente e é silencioso (wakeAgent=false). Nenhuma ação sua é necessária.</internal>`,
   },
   {
+    // Resumo SEMANAL para quem é dono da clínica. Só leitura, nada ao
+    // paciente — fala com o grupo.
+    //
+    // ⛔ Segunda 8h05, DEPOIS do `marina-crm-fila-diaria` das 8h: ele
+    // regenera o `crm_interesse.csv`, de onde sai a conversão. Rodar antes
+    // leria o retrato da sexta. A idade do CSV sai no relatório de todo
+    // jeito, mas depender disso seria aceitar o erro em vez de evitá-lo.
+    //
+    // ⚠️ O risco deste pipeline não é quebrar, é virar ruído: o
+    // `sla_monitor.py` mandou 752 avisos em 70 dias e colheu 3 respostas. Por
+    // isso o resumo fala de MUDANÇA e encolhe em semana parada.
+    id: 'marina-resumo-semanal',
+    group_folder: 'whatsapp_atendimento-dra-marina',
+    chat_jid: '120363287717747603@g.us',   // grupo Atendimento Dra Marina
+    schedule_value: '5 8 * * 1',            // segunda, 8h05 (America/Fortaleza)
+    context_mode: 'isolated',
+    script: 'python3 /workspace/group/scripts/resumo_semanal.py',
+    prompt: `\
+<internal>Resumo semanal da clínica, postado no grupo. Só leitura, nenhuma mensagem a paciente. Nenhuma ação sua é necessária.</internal>`,
+  },
+  {
     // Orientação PÓS-operatória, na noite da cirurgia.
     //
     // ⛔ 18:45, horário definido pelo Thiago em 11/12/2026, e UMA passada só.

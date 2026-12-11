@@ -47,7 +47,8 @@ describe('o telefone da médica chega ao container', () => {
     for (const m of MODULOS) {
       const src = fs.readFileSync(path.join(RAIZ, m), 'utf-8');
       for (const match of src.matchAll(/os\.environ\.get\(\s*"([A-Z_]+)"/g)) {
-        if (!RUNNER.includes(`'${match[1]}'`)) faltando.push(`${m}: ${match[1]}`);
+        if (!RUNNER.includes(`'${match[1]}'`))
+          faltando.push(`${m}: ${match[1]}`);
       }
     }
     expect(faltando, faltando.join('\n')).toEqual([]);
