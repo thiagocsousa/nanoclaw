@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""Manda a orientação PÓS-operatória na noite da cirurgia. Texto fixo da médica.
+
+⛔ O TEXTO NÃO NASCE AQUI: vem de `textos_pos_op.py`, que é o PDF da Dra.
+Marina. Nenhum modelo gera conteúdo neste caminho — é o que torna este script
+elegível a falar com paciente (`origin` na allowlist de `src/ipc.ts`).
+
+QUANDO: na NOITE da cirurgia, decidido pelo Thiago em 11/12/2026. O gatilho é
+`status == FINALIZADO` num evento com procedimento de CIRURGIA, no dia.
+
+⚠️ A CRON RODA MAIS DE UMA VEZ À NOITE, de propósito. `FINALIZADO` é marcado
+quando alguém tem tempo de marcar, e se às 19h o prontuário ainda não fechou o
+paciente não receberia nada. Duas passadas pegam o atraso típico, e o marcador
+por evento garante que a segunda não duplique.
+
+⚠️ E SE ESCORREGAR PARA O DIA SEGUINTE, o texto continua correto: ele fala em
+"primeiras horas ou dias", nunca em "hoje". Ver o aviso em `textos_pos_op.py`.
+
+⛔ METADE DOS OPERADOS FICA DE FORA HOJE. Só a catarata tem texto
+pós-operatório. PRK e LASIK não têm, e não se adaptam a partir dele — PRK dói
+nos primeiros dias e cicatriza epitélio, a catarata não. O script RECUSA e
+avisa a clínica, em vez de mandar o texto parecido.
+
+As guardas são as mesmas do pré-operatório, pelos mesmos motivos: marcador por
+evento ANTES do envio, cadastro inativo fora, sem telefone fora e no relatório,
+teto diário que não manda NADA acima do limite, e traceback para o grupo.
+
+⛔ MODO SECO É O PADRÃO. Só envia com `--enviar`.
+
+Uso:
+    python3 cirurgia_pos_op.py             # modo seco
+    python3 cirurgia_pos_op.py --enviar    # envia de verdade
+    python3 cirurgia_pos_op.py --semear    # marca tudo como visto, sem enviar
+"""
+import json
+import os
+import random
+import string
+import sys
+import time
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import cnn
+import textos_pos_op
+
+GRUPO = Path("/workspace/group")
+ESTADO = GRUPO / "cirurgia_pos_op_estado.json"
+IPC_MESSAGES_DIR = Path("/workspace/ipc/messages")
+
+ORIGIN = "send_pos_op"          # tem de estar em DM_ALLOWED_ORIGINS
+GROUP_FOLDER = "whatsapp_atendimento-dra-marina"
+
+JANELA_DIAS = 3                  # dias desde a cirurgia que ainda valem
+DIAS_TRAS = 7                    # alcance da consulta à agenda
+TETO_DIARIO = int(os.environ.get("POS_OP_TETO_DIARIO", "6"))
+# ⚠️ Noite, não dia: a mensagem é para ler depois de chegar em casa.
+HORA_MIN, HORA_MAX = 17, 23
+
+# ⛔ SÓ FINALIZADO. AGENDADO é cirurgia que ainda não aconteceu, e CANCELADO
+# é a que não vai acontecer — mandar pós-operatório para qualquer um dos dois
+# é o erro que mais assusta paciente.
+STATUS_VALIDOS = {cnn.STATUS_COMPARECEU}
+PREFIXO_CIRURGIA = "CIRURGIA"
+
+
+def le_estado():
+    try:
+        return json.loads(ESTADO.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def grava_estado(d):
+    tmp = Path(str(ESTADO) + ".tmp")
+    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(ESTADO)
+
+
+def cirurgias_do_evento(ev):
+    return [(p.get("nome") or "").strip()
+            for p in (ev.get("procedimentos") or [])
+            if (p.get("nome") or "").strip().upper().startswith(PREFIXO_CIRURGIA)]
+
+
+def rand_id(n=6):
+    return "".join(random.choices(string.ascii_lowercase + string.digits, k=n))
+
+
+def escreve_ipc(jid, msg):
+    IPC_MESSAGES_DIR.mkdir(parents=True, exist_ok=True)
+    fp = IPC_MESSAGES_DIR / ("%d-%s.json" % (int(time.time() * 1000), rand_id()))
+    tmp = Path(str(fp) + ".tmp")
+    tmp.write_text(json.dumps({
+        "type": "message",
+        "origin": ORIGIN,
+        "chatJid": jid,
+        "text": msg,
+        "groupFolder": GROUP_FOLDER,
+        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime()),
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.rename(fp)
+
+
+def avisa_grupo(texto):
+    """Recado para o GRUPO da clínica — nunca para paciente."""
+    IPC_MESSAGES_DIR.mkdir(parents=True, exist_ok=True)
+    fp = IPC_MESSAGES_DIR / ("%d-%s.json" % (int(time.time() * 1000), rand_id()))
+    tmp = Path(str(fp) + ".tmp")
+    tmp.write_text(json.dumps({
+        "type": "message", "origin": ORIGIN, "groupFolder": GROUP_FOLDER,
+        "text": texto,
+        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime()),
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.rename(fp)
+
+
+def main():
+    enviar = "--enviar" in sys.argv
+    semear = "--semear" in sys.argv
+    estado = le_estado()
+    hoje = date.today()
+    agora = datetime.now()
+
+    evs = cnn.agenda((hoje - timedelta(days=DIAS_TRAS)).isoformat(),
+                     hoje.isoformat())
+
+    candidatos, sem_texto, sem_tel, inativos, longe, ja = [], [], [], [], [], 0
+    for ev in evs:
+        nomes = cirurgias_do_evento(ev)
+        if not nomes or ev.get("status") not in STATUS_VALIDOS:
+            continue
+        eid = str(ev.get("id"))
+        if eid in estado:
+            ja += 1
+            continue
+        try:
+            dcir = date.fromisoformat((ev.get("data") or "")[:10])
+        except Exception:
+            continue
+        desde = (hoje - dcir).days
+        if desde < 0:
+            continue   # cirurgia no futuro não tem pós-operatório
+        item = {"id": eid, "data": dcir, "desde": desde, "cirurgias": nomes,
+                "id_paciente": ev.get("idPaciente"),
+                # ⚠️ O 9º dígito NÃO é adivinhado: quem resolve JID é o core.
+                "telefone": ev.get("telefoneCelularPaciente") or ""}
+        # ⛔ Sem template é RECUSA RUIDOSA, e vem antes da janela: a LASIK tem
+        # de aparecer no relatório mesmo faltando 30 dias.
+        if not any(textos_pos_op.POR_CIRURGIA.get(n.upper()) for n in nomes):
+            sem_texto.append(item)
+            continue
+        if desde > JANELA_DIAS:
+            # FINALIZADO marcado muito depois: não é mais "a noite da cirurgia".
+            longe.append(item)
+            continue
+        if not item["telefone"]:
+            sem_tel.append(item)
+            continue
+        candidatos.append(item)
+
+    if semear:
+        for ev in evs:
+            if cirurgias_do_evento(ev):
+                estado[str(ev.get("id"))] = {
+                    "data": ev.get("data"), "semeado": True,
+                    "visto_em": agora.isoformat(timespec="seconds")}
+        grava_estado(estado)
+        print("SEMEADO, nada enviado.")
+        print(json.dumps({"wakeAgent": False}))
+        return
+
+    print("PÓS-OPERATÓRIO — %s" % ("ENVIO REAL" if enviar else "modo seco"))
+    print("  janela: at\u00e9 %d dia(s) depois da cirurgia" % JANELA_DIAS)
+    print("  já enviadas (estado): %d" % ja)
+    print()
+    print("  ENVIARIA AGORA (%d):" % len(candidatos))
+    for c in candidatos:
+        print("    %s  h\u00e1 %d dia(s)  %s" % (c["data"], c["desde"],
+                                           " + ".join(c["cirurgias"])))
+    if not candidatos:
+        print("    nenhuma")
+    if longe:
+        print("  ⚠️  FINALIZADO com atraso, fora da janela (%d):" % len(longe))
+        for c in longe:
+            print("    %s  há %2d dia(s)  %s" % (c["data"], c["desde"],
+                                                 " + ".join(c["cirurgias"])))
+    if sem_texto:
+        print()
+        print("  ⛔ SEM TEXTO PARA ESTA CIRURGIA (%d) — ninguém recebe:" % len(sem_texto))
+        for c in sem_texto:
+            print("    %s  há %2d dia(s)  %s" % (c["data"], c["desde"],
+                                                 " + ".join(c["cirurgias"])))
+    if sem_tel:
+        print()
+        print("  ⚠️  SEM TELEFONE NO CADASTRO (%d):" % len(sem_tel))
+        for c in sem_tel:
+            print("    %s  %s" % (c["data"], " + ".join(c["cirurgias"])))
+
+    # ⛔ Avisa a clínica de quem NÃO vai receber. É o caso em que alguém
+    # precisa agir à mão, e silêncio aqui vira paciente sem orientação.
+    if enviar and (sem_texto or sem_tel):
+        linhas = ["⚠️ Pós-operatório NÃO enviado:"]
+        for c in sem_texto:
+            linhas.append("• %s — %s (sem texto cadastrado para esta cirurgia)"
+                          % (c["data"].strftime("%d/%m"), " + ".join(c["cirurgias"])))
+        for c in sem_tel:
+            linhas.append("• %s — %s (sem telefone no cadastro)"
+                          % (c["data"].strftime("%d/%m"), " + ".join(c["cirurgias"])))
+        linhas.append("Esses pacientes precisam ser orientados à mão.")
+        avisa_grupo("\n".join(linhas))
+
+    if not enviar:
+        print()
+        print("  (modo seco — use --enviar)")
+        print(json.dumps({"wakeAgent": False}))
+        return
+
+    if len(candidatos) > TETO_DIARIO:
+        # Volume alto aqui significa deteccão quebrada, não clínica movimentada.
+        avisa_grupo("⚠️ Pós-operatório: %d cirurgias elegíveis hoje, acima do "
+                    "teto de %d. NADA foi enviado — confira antes de liberar."
+                    % (len(candidatos), TETO_DIARIO))
+        print("  ACIMA DO TETO (%d > %d): nada enviado."
+              % (len(candidatos), TETO_DIARIO))
+        print(json.dumps({"wakeAgent": False}))
+        return
+
+    if not (HORA_MIN <= agora.hour < HORA_MAX):
+        print("  fora do horário civil (%dh) — nada enviado." % agora.hour)
+        print(json.dumps({"wakeAgent": False}))
+        return
+
+    enviados = 0
+    for c in candidatos:
+        cad = {}
+        try:
+            cad = cnn.paciente(c["id_paciente"]) or {}
+        except Exception:
+            pass
+        if cad.get("ativo") is False:
+            inativos.append(c)
+            continue
+        nome = cad.get("nome") or ""
+        alvo = next(n for n in c["cirurgias"]
+                    if textos_pos_op.POR_CIRURGIA.get(n.upper()))
+        # O nome INTEIRO: quem corta é `textos_pos_op`, junto do cumprimento.
+        msg = textos_pos_op.texto(alvo, nome)
+        if not msg:
+            continue
+        # ⛔ MARCADOR ANTES DO ENVIO. Se o IPC estourar depois disto, o
+        # paciente fica sem a mensagem — e é o lado certo de errar: a outra
+        # ordem manda duas vezes orientação cirúrgica.
+        estado[c["id"]] = {"data": c["data"].isoformat(), "cirurgia": alvo,
+                           "enviado_em": agora.isoformat(timespec="seconds")}
+        grava_estado(estado)
+        escreve_ipc("%s@s.whatsapp.net" % c["telefone"], msg)
+        enviados += 1
+
+    print()
+    print("  ENVIADOS: %d | inativos: %d" % (enviados, len(inativos)))
+    print(json.dumps({"wakeAgent": False}))
+
+
+try:
+    main()
+except Exception as e:
+    import traceback
+    tb = traceback.format_exc()
+    try:
+        avisa_grupo("❌ cirurgia_pos_op.py quebrou:\n```\n%s\n```" % tb[-1200:])
+    except Exception:
+        pass
+    print(json.dumps({"wakeAgent": False, "data": {"error": str(e)}}))

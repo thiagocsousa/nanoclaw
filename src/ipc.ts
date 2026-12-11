@@ -75,6 +75,10 @@ export const DM_ALLOWED_ORIGINS = new Set([
   // passar por procedimento cirúrgico, então o script recusa cirurgia sem
   // texto cadastrado (LASIK hoje) em vez de mandar o texto parecido.
   'send_pre_op',
+  // Orientação PÓS-operatória, na noite da cirurgia (template fixo da médica).
+  // ⛔ Só catarata tem texto; PRK e LASIK são recusados pelo script em vez de
+  // receberem o texto parecido — recuperações diferentes.
+  'send_pos_op',
   // Felicitação de aniversário (template fixo, sem chamada para ação).
   // ⚠️ Esta é a primeira origem cuja lista de destinatários NÃO nasce de um
   // atendimento marcado: ela vem de uma consulta por data de nascimento. Quem

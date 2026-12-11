@@ -53,6 +53,18 @@ export const JANELA_DO_PIPELINE: Record<string, number> = {
    * "ok, obrigado" imediato e nada além disso.
    */
   send_pre_op: 30 * 60 * 1000,
+  /**
+   * ⛔ A JANELA MAIS CRÍTICA DE TODAS, e por isso curta.
+   *
+   * O texto pós-operatório LISTA SINAIS DE ALERTA — "dor intensa ou piorando",
+   * "queda súbita da visão", "secreção purulenta" — e pede, com essas
+   * palavras, que o paciente entre em contato. Suprimir a resposta a uma
+   * mensagem que acabou de mandar o paciente avisar seria calar exatamente o
+   * aviso que o texto provocou.
+   *
+   * 30 minutos pegam o "obrigada, doutora" imediato e nada além disso.
+   */
+  send_pos_op: 30 * 60 * 1000,
 };
 
 /**

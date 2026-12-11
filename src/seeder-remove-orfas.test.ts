@@ -94,7 +94,7 @@ describe('o seeder remove as crons órfãs', () => {
       );
     `);
     const semear = () => {
-      db.exec("DELETE FROM task_run_logs; DELETE FROM scheduled_tasks");
+      db.exec('DELETE FROM task_run_logs; DELETE FROM scheduled_tasks');
       db.prepare('INSERT INTO scheduled_tasks (id) VALUES (?)').run('x');
       db.prepare('INSERT INTO task_run_logs (task_id) VALUES (?)').run('x');
     };
