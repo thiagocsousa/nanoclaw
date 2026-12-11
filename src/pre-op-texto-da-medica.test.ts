@@ -72,13 +72,15 @@ describe('guardas do envio', () => {
   it('o marcador é gravado antes de escrever o IPC', () => {
     const c = corpo(SCRIPT);
     const marcador = c.indexOf('grava_estado(estado)\n        escreve_ipc');
-    expect(marcador, 'grava_estado precisa vir colado antes de escreve_ipc')
-      .toBeGreaterThan(-1);
+    expect(
+      marcador,
+      'grava_estado precisa vir colado antes de escreve_ipc',
+    ).toBeGreaterThan(-1);
   });
 
   it('modo seco é o padrão: só envia com --enviar', () => {
     const c = corpo(SCRIPT);
-    expect(c).toContain("enviar = \"--enviar\" in sys.argv");
+    expect(c).toContain('enviar = "--enviar" in sys.argv');
     expect(c).toContain('if not enviar:');
   });
 

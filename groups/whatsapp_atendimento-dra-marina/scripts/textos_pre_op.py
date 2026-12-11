@@ -37,6 +37,7 @@ fazer outra coisa.
 import os
 
 from clinica import assinatura
+from nome_paciente import primeiro_nome
 
 
 def telefone_medica():
@@ -134,14 +135,21 @@ POR_CIRURGIA = {
 }
 
 
-def texto(cirurgia, primeiro_nome, data_cirurgia):
+def texto(cirurgia, nome_completo, data_cirurgia):
     """O texto pronto, ou None se não há template para esta cirurgia.
 
     `None` é resposta legítima e o chamador TEM de tratar: é o caso da LASIK,
     e silenciar isso mandaria orientação de PRK para quem fará outra coisa.
+
+    ⚠️ RECEBE O NOME INTEIRO e extrai o primeiro aqui, com `primeiro_nome`.
+    A primeira versão exigia que o chamador já extraísse, e
+    `src/nome-paciente.test.ts` cobrou — com razão: o módulo que escreve o
+    "Olá, *fulano*" é o que tem de decidir como esse nome é cortado. Deixar
+    isso no chamador é o caminho para o segundo chamador cortar diferente.
     """
     t = POR_CIRURGIA.get((cirurgia or "").strip().upper())
     if not t:
         return None
-    return (t.format(primeiro_nome=primeiro_nome, data_cirurgia=data_cirurgia)
+    return (t.format(primeiro_nome=primeiro_nome(nome_completo),
+                     data_cirurgia=data_cirurgia)
             + _contato() + "\n\n" + assinatura())

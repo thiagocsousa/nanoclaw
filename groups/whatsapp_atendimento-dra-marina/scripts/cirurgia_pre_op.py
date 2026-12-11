@@ -44,7 +44,6 @@ from pathlib import Path
 
 import cnn
 import textos_pre_op
-from nome_paciente import primeiro_nome
 
 GRUPO = Path("/workspace/group")
 ESTADO = GRUPO / "cirurgia_pre_op_estado.json"
@@ -243,8 +242,8 @@ def main():
         nome = cad.get("nome") or ""
         alvo = next(n for n in c["cirurgias"]
                     if textos_pre_op.POR_CIRURGIA.get(n.upper()))
-        msg = textos_pre_op.texto(alvo, primeiro_nome(nome),
-                                  c["data"].strftime("%d/%m/%Y"))
+        # O nome INTEIRO: quem corta é `textos_pre_op`, junto do cumprimento.
+        msg = textos_pre_op.texto(alvo, nome, c["data"].strftime("%d/%m/%Y"))
         if not msg:
             continue
         # ⛔ MARCADOR ANTES DO ENVIO. Se o IPC estourar depois disto, o

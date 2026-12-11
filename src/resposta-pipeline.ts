@@ -40,6 +40,19 @@ export const JANELA_DO_PIPELINE: Record<string, number> = {
    * 44% da fila daquele dia.
    */
   send_aniversario: 2 * 3600 * 1000,
+  /**
+   * ⛔ JANELA CURTA, e aqui é o caso em que suprimir custa mais caro.
+   *
+   * A orientação pré-operatória é o único texto que faz o paciente ter DÚVIDA
+   * CLÍNICA: "posso tomar meu remédio de pressão?", "preciso mesmo de
+   * acompanhante?", "esqueci o parecer do cardiologista". Suprimir isso seria
+   * calar exatamente a pergunta que pode evitar uma cirurgia cancelada — ou
+   * pior, um paciente que vai em jejum errado.
+   *
+   * Mesmo raciocínio do `send_retorno`, com mais motivo: 30 minutos pegam o
+   * "ok, obrigado" imediato e nada além disso.
+   */
+  send_pre_op: 30 * 60 * 1000,
 };
 
 /**

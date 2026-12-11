@@ -14,7 +14,7 @@ describe('origem da felicitação de aniversário', () => {
   // ⛔ O teste que importa de verdade: a allowlist é FECHADA. Se alguém
   // acrescentar uma origem nova sem passar por aqui, este teste cai e a
   // revisão acontece. Mensagem a paciente não pode entrar por descuido.
-  it('a allowlist continua sendo exatamente estas seis origens', () => {
+  it('a allowlist continua sendo exatamente estas sete origens', () => {
     expect([...DM_ALLOWED_ORIGINS].sort()).toEqual(
       [
         'lembrete_autoreply',
@@ -23,6 +23,12 @@ describe('origem da felicitação de aniversário', () => {
         'send_reminder',
         'send_retorno',
         'send_avaliacao',
+        // Entrou em 11/12/2026: orientação PRÉ-operatória, texto da própria
+        // Dra. Marina em `textos_pre_op.py`. Primeira origem cujo
+        // destinatário vai passar por cirurgia — e a única em que o script
+        // RECUSA mandar quando não há texto para aquele procedimento
+        // (LASIK), em vez de mandar o texto parecido.
+        'send_pre_op',
       ].sort(),
     );
   });
