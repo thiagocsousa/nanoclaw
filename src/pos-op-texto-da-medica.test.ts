@@ -64,12 +64,29 @@ describe('guardas do envio pós-operatório', () => {
     expect(corpo(SCRIPT)).toContain('STATUS_VALIDOS = {cnn.STATUS_COMPARECEU}');
   });
 
-  // ⛔ Marcador antes do envio: errar deixando de mandar é melhor que mandar
+  // ⛔ Marcador antes de agendar: errar deixando de mandar é melhor que mandar
   // orientação pós-cirúrgica em dobro.
-  it('o marcador é gravado antes de escrever o IPC', () => {
-    expect(corpo(SCRIPT)).toContain(
-      'grava_estado(estado)\n        escreve_ipc',
-    );
+  it('o marcador é gravado antes de agendar a task', () => {
+    expect(corpo(SCRIPT)).toContain('grava_estado(estado)\n        escreve_task');
+  });
+
+  // ⛔ ESCALONAMENTO (Thiago, 11/12/2026): nada de disparo em massa no mesmo
+  // segundo, que é o que faz a Meta bloquear o número. O script AGENDA uma
+  // task por paciente com intervalo entre elas — e não resolve com `sleep`,
+  // porque o pré-check do agent-runner mata o container em 180 s.
+  it('as mensagens são escalonadas, não enviadas em rajada', () => {
+    const c = corpo(SCRIPT);
+    expect(c).toContain('INTERVALO_MIN, INTERVALO_MAX');
+    expect(c).toMatch(/random\.randint\(\s*INTERVALO_MIN,\s*INTERVALO_MAX\)/);
+    expect(c).toContain('"schedule_type": "once"');
+    // ⚠️ O coletor AINDA escreve mensagem — para o GRUPO da clínica, em
+    // `avisa_grupo`. O que ele não pode fazer é endereçar PACIENTE, e isso se
+    // vê pelo `chatJid`: aviso ao grupo não tem um. A primeira versão deste
+    // teste proibia `"type": "message"` e caiu no próprio aviso ao grupo.
+    expect(c).not.toContain('"chatJid"');
+    expect(c).toContain('send_pos_op.py');
+    // E o sleep não é o mecanismo.
+    expect(c).not.toMatch(/time\.sleep\((?!0\.05)/);
   });
 
   it('modo seco é o padrão', () => {
@@ -94,7 +111,10 @@ describe('guardas do envio pós-operatório', () => {
   });
 
   it('a origem está na allowlist e bate com o script', () => {
-    const ipc = fs.readFileSync(path.join(process.cwd(), 'src/ipc.ts'), 'utf-8');
+    const ipc = fs.readFileSync(
+      path.join(process.cwd(), 'src/ipc.ts'),
+      'utf-8',
+    );
     expect(
       ipc.slice(
         ipc.indexOf('DM_ALLOWED_ORIGINS'),

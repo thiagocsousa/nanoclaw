@@ -1311,7 +1311,31 @@ export class WhatsAppChannel implements Channel {
   // o envio e descartá-lo silenciosamente. ESTRITAMENTE ADITIVO: qualquer erro,
   // timeout ou número não-registrado → devolve o jid original (comportamento de
   // antes), pra nunca regredir os envios que já funcionam.
-  private async resolveWaJid(jid: string): Promise<string> {
+  /**
+   * O JID real deste número, ou `null` se o WhatsApp disser que ele NÃO existe.
+   *
+   * ⛔ ANTES DE 11/12/2026 ISTO MANDAVA ASSIM MESMO. Quando `onWhatsApp`
+   * respondia que o número não existe, a função registrava um WARN e devolvia
+   * o jid original — o socket aceitava, o log dizia "sent", e ninguém recebia.
+   * É o modo de falha mais caro do sistema porque é INVISÍVEL: não há erro,
+   * não há bounce, e a clínica só descobre quando o paciente reclama que não
+   * foi avisado.
+   *
+   * O caso que motivou: cadastro com telefone de 8 dígitos, sem o 9º. O
+   * resolver existe justamente para consertar isso — e consertava, quando o
+   * número existia. Quando não existia, mandava para o vazio.
+   *
+   * ⚠️ FALHA DE REDE NÃO BLOQUEIA, e esta distinção é o coração do conserto.
+   * Um "não existe" é resposta DEFINITIVA e vira recusa. Uma exceção, ou
+   * resposta vazia, é DESCONHECIDO: aí segue com o jid original, como antes.
+   * Recusar no desconhecido trocaria uma falha invisível por outra — pipelines
+   * inteiros parariam num soluço de rede, e isso sim ninguém veria.
+   *
+   * ⛔ NÃO ADIVINHA O 9º DÍGITO, e nunca deve. Quem sabe se o número tem 9 é o
+   * WhatsApp, não a gente: inventar o dígito produz um número válido que
+   * pertence a OUTRA PESSOA. Perguntar é a única forma correta.
+   */
+  private async resolveWaJid(jid: string): Promise<string | null> {
     if (!jid.endsWith('@s.whatsapp.net')) return jid;
     try {
       const number = jid.slice(0, -'@s.whatsapp.net'.length);
@@ -1323,7 +1347,16 @@ export class WhatsAppChannel implements Channel {
         }
         return res.jid;
       }
-      logger.warn({ jid }, 'Number not registered on WhatsApp (onWhatsApp)');
+      if (results && results.length > 0) {
+        // Resposta definitiva: este número não tem WhatsApp.
+        logger.error(
+          { jid },
+          'ENVIO RECUSADO: número não tem WhatsApp (onWhatsApp disse exists=false)',
+        );
+        return null;
+      }
+      // Sem resposta: desconhecido, não é "não existe".
+      logger.warn({ jid }, 'onWhatsApp não respondeu, usando o jid original');
       return jid;
     } catch (err) {
       logger.warn({ jid, err }, 'onWhatsApp resolution failed, using original');
@@ -1360,6 +1393,7 @@ export class WhatsAppChannel implements Channel {
       return;
     }
     const target = await this.resolveWaJid(jid);
+    if (!target) return; // número sem WhatsApp — ver `resolveWaJid`
     try {
       const sent = await this.sock.sendMessage(target, msg);
       this.rememberSentId(sent?.key?.id);
@@ -1452,6 +1486,12 @@ export class WhatsAppChannel implements Channel {
       return 'enfileirado';
     }
     const target = await this.resolveWaJid(jid);
+    if (!target) {
+      // ⛔ Número sem WhatsApp: recusa em vez de "sent" para o vazio.
+      // Devolve `recusado`, não `enviado` — quem chamou precisa saber que a
+      // mensagem NÃO chegou, senão o marcador do pipeline grava como entregue.
+      return 'recusado';
+    }
     try {
       const sent = await this.sock.sendMessage(
         target,
@@ -1661,6 +1701,7 @@ export class WhatsAppChannel implements Channel {
         // enquanto o item esperava a reconexão, e item atrasado entregue depois
         // é o caso que nenhuma trava no fluxo pega.
         if (!this.podeSair(item.jid, 'texto', item.origem)) continue;
+        if (!target) continue; // número sem WhatsApp — ver `resolveWaJid`
         const sent = await this.sock.sendMessage(
           target,
           this.textoParaOSocket(item.text),
