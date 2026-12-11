@@ -69,13 +69,22 @@ describe('texto pré-operatório', () => {
 describe('guardas do envio', () => {
   // ⛔ Marcador ANTES do envio: a outra ordem manda orientação cirúrgica duas
   // vezes. Errar deixando de mandar é melhor que errar mandando em dobro.
-  it('o marcador é gravado antes de escrever o IPC', () => {
+  it('o marcador é gravado antes de agendar a task', () => {
+    expect(corpo(SCRIPT)).toContain(
+      'grava_estado(estado)\n        escreve_task',
+    );
+  });
+
+  // ⛔ ESCALONAMENTO, regra do Thiago para TODOS os pipelines (11/12/2026).
+  // Este script nasceu enviando em laço no mesmo segundo e foi o único furo
+  // que a auditoria daquele dia encontrou — e era meu.
+  it('escalona em vez de disparar em rajada', () => {
     const c = corpo(SCRIPT);
-    const marcador = c.indexOf('grava_estado(estado)\n        escreve_ipc');
-    expect(
-      marcador,
-      'grava_estado precisa vir colado antes de escreve_ipc',
-    ).toBeGreaterThan(-1);
+    expect(c).toMatch(/random\.randint\(\s*INTERVALO_MIN,\s*INTERVALO_MAX\)/);
+    expect(c).toContain('"schedule_type": "once"');
+    // Não endereça paciente: quem faz isso é o send_pre_op.
+    expect(c).not.toContain('"chatJid"');
+    expect(c).toContain('send_pre_op.py');
   });
 
   it('modo seco é o padrão: só envia com --enviar', () => {

@@ -39,7 +39,7 @@ import random
 import string
 import sys
 import time
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import cnn
@@ -48,6 +48,18 @@ import textos_pre_op
 GRUPO = Path("/workspace/group")
 ESTADO = GRUPO / "cirurgia_pre_op_estado.json"
 IPC_MESSAGES_DIR = Path("/workspace/ipc/messages")
+IPC_TASKS_DIR = Path("/workspace/ipc/tasks")
+CHAT_JID = "120363287717747603@g.us"   # grupo Atendimento Dra Marina
+TZ_OFFSET = timezone(timedelta(hours=-3))   # America/Fortaleza
+
+# ⛔ ESCALONAMENTO (regra do Thiago, 11/12/2026: vale para TODOS os pipelines).
+# Este script nasceu enviando em laço, no mesmo segundo — cara de disparo em
+# massa, que é o que faz a Meta bloquear o número. Foi o único furo que a
+# auditoria daquele dia encontrou, e era meu.
+#
+# ⚠️ `sleep` não resolve: o pré-check do agent-runner mata o container em
+# 180 s. Por isso agenda task `once`, igual ao `send_retornos_batch.py`.
+INTERVALO_MIN, INTERVALO_MAX = 60, 180
 
 ORIGIN = "send_pre_op"          # tem de estar em DM_ALLOWED_ORIGINS
 GROUP_FOLDER = "whatsapp_atendimento-dra-marina"
@@ -86,19 +98,14 @@ def rand_id(n=6):
     return "".join(random.choices(string.ascii_lowercase + string.digits, k=n))
 
 
-def escreve_ipc(jid, msg):
-    IPC_MESSAGES_DIR.mkdir(parents=True, exist_ok=True)
-    fp = IPC_MESSAGES_DIR / ("%d-%s.json" % (int(time.time() * 1000), rand_id()))
+def escreve_task(dados):
+    IPC_TASKS_DIR.mkdir(parents=True, exist_ok=True)
+    fp = IPC_TASKS_DIR / ("%d-%s.json" % (int(time.time() * 1000), rand_id()))
     tmp = Path(str(fp) + ".tmp")
-    tmp.write_text(json.dumps({
-        "type": "message",
-        "origin": ORIGIN,
-        "chatJid": jid,
-        "text": msg,
-        "groupFolder": GROUP_FOLDER,
-        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime()),
-    }, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.write_text(json.dumps(dados, ensure_ascii=False, indent=2),
+                   encoding="utf-8")
     tmp.rename(fp)
+    time.sleep(0.05)
 
 
 def avisa_grupo(texto):
@@ -229,7 +236,9 @@ def main():
         print(json.dumps({"wakeAgent": False}))
         return
 
-    enviados = 0
+    now_local = datetime.now(TZ_OFFSET)
+    acumulado = timedelta(0)
+    agendados = []
     for c in candidatos:
         cad = {}
         try:
@@ -242,21 +251,46 @@ def main():
         nome = cad.get("nome") or ""
         alvo = next(n for n in c["cirurgias"]
                     if textos_pre_op.POR_CIRURGIA.get(n.upper()))
-        # O nome INTEIRO: quem corta é `textos_pre_op`, junto do cumprimento.
-        msg = textos_pre_op.texto(alvo, nome, c["data"].strftime("%d/%m/%Y"))
-        if not msg:
-            continue
-        # ⛔ MARCADOR ANTES DO ENVIO. Se o IPC estourar depois disto, o
-        # paciente fica sem a mensagem — e é o lado certo de errar: a outra
-        # ordem manda duas vezes orientação cirúrgica.
-        estado[c["id"]] = {"data": c["data"].isoformat(), "cirurgia": alvo,
-                           "enviado_em": agora.isoformat(timespec="seconds")}
-        grava_estado(estado)
-        escreve_ipc("%s@s.whatsapp.net" % c["telefone"], msg)
-        enviados += 1
 
+        if agendados:
+            acumulado += timedelta(
+                seconds=random.randint(INTERVALO_MIN, INTERVALO_MAX))
+        quando = now_local + acumulado
+        # ⛔ Não empurra para fora da janela civil.
+        if quando.hour >= HORA_MAX:
+            print("  ⚠️  %s ficaria para depois das %dh — não agendado."
+                  % (c["data"], HORA_MAX))
+            continue
+
+        # ⛔ MARCADOR ANTES DE AGENDAR. Errar deixando de mandar é melhor que
+        # mandar orientação cirúrgica duas vezes.
+        estado[c["id"]] = {"data": c["data"].isoformat(), "cirurgia": alvo,
+                           "agendado_para": quando.strftime("%Y-%m-%dT%H:%M:%S"),
+                           "em": agora.isoformat(timespec="seconds")}
+        grava_estado(estado)
+        escreve_task({
+            "type": "schedule_task",
+            "taskId": "preop-%d-%s" % (int(time.time() * 1000), rand_id()),
+            "prompt": "<internal>Orientação pré-operatória agendada.</internal>",
+            "script": ('python3 /workspace/group/scripts/send_pre_op.py '
+                       '"%s" "%s" "%s" "%s"'
+                       % (nome, c["telefone"], alvo,
+                          c["data"].strftime("%d/%m/%Y"))),
+            "schedule_type": "once",
+            # ⚠️ Hora LOCAL, sem Z — contrato do `once` em `src/ipc.ts`.
+            "schedule_value": quando.strftime("%Y-%m-%dT%H:%M:%S"),
+            "context_mode": "isolated",
+            "targetJid": CHAT_JID,
+            "createdBy": GROUP_FOLDER,
+            "timestamp": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+        })
+        agendados.append((alvo, quando.strftime("%H:%M:%S")))
+
+    enviados = len(agendados)
+    for alvo, h in agendados:
+        print("    agendado %s para %s" % (alvo, h))
     print()
-    print("  ENVIADOS: %d | inativos: %d" % (enviados, len(inativos)))
+    print("  AGENDADOS: %d | inativos: %d" % (enviados, len(inativos)))
     print(json.dumps({"wakeAgent": False}))
 
 

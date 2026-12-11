@@ -67,7 +67,15 @@ INTERVALO_MIN, INTERVALO_MAX = 60, 180
 ORIGIN = "send_pos_op"          # tem de estar em DM_ALLOWED_ORIGINS
 GROUP_FOLDER = "whatsapp_atendimento-dra-marina"
 
-JANELA_DIAS = 3                  # dias desde a cirurgia que ainda valem
+# ⛔ SÓ O DIA DA CIRURGIA (Thiago, 11/12/2026: "buscar as cirurgias
+# finalizadas no dia"). Zero dias = finalizada hoje.
+#
+# ⚠️ O CUSTO DISSO É REAL E ESTÁ TRATADO: `FINALIZADO` é marcado quando a
+# secretária fecha o prontuário, e o que for fechado depois das 18:45 não
+# entra. Não mando no dia seguinte porque o texto fala em "esta primeira
+# noite" — chegaria errado. Em vez de silenciar, o script RELATA quem ficou
+# de fora por atraso, para alguém decidir à mão.
+JANELA_DIAS = 0
 DIAS_TRAS = 7                    # alcance da consulta à agenda
 TETO_DIARIO = int(os.environ.get("POS_OP_TETO_DIARIO", "6"))
 # ⚠️ Noite, não dia: a mensagem é para ler depois de chegar em casa.
@@ -78,6 +86,17 @@ HORA_MIN, HORA_MAX = 17, 23
 # é o erro que mais assusta paciente.
 STATUS_VALIDOS = {cnn.STATUS_COMPARECEU}
 PREFIXO_CIRURGIA = "CIRURGIA"
+
+# ⛔ QUAIS CIRURGIAS ESTÃO LIBERADAS A ENVIAR. É diferente de ter texto.
+#
+# `textos_pos_op.POR_CIRURGIA` diz o que EXISTE; esta lista diz o que foi
+# AUTORIZADO. A catarata tem texto conferido e NÃO está aqui: em 11/12/2026 o
+# Thiago liberou só o LASIK, para começar por um procedimento de cada vez.
+#
+# Separar as duas coisas importa porque a alternativa seria apagar o texto da
+# catarata para "desligar" o envio — e aí a liberação futura dependeria de
+# alguém reescrever um texto que já estava pronto e revisado.
+CIRURGIAS_HABILITADAS = {"CIRURGIA LASIK"}
 
 
 def le_estado():
@@ -158,7 +177,16 @@ def main():
                 "telefone": ev.get("telefoneCelularPaciente") or ""}
         # ⛔ Sem template é RECUSA RUIDOSA, e vem antes da janela: a LASIK tem
         # de aparecer no relatório mesmo faltando 30 dias.
-        if not any(textos_pos_op.POR_CIRURGIA.get(n.upper()) for n in nomes):
+        # Sem texto OU não liberada: nos dois casos ninguém recebe, e a
+        # distinção aparece no relatório para não confundir "falta escrever"
+        # com "falta liberar".
+        if not any(n.upper() in CIRURGIAS_HABILITADAS
+                   and textos_pos_op.POR_CIRURGIA.get(n.upper())
+                   for n in nomes):
+            item["motivo"] = ("não liberada"
+                              if any(textos_pos_op.POR_CIRURGIA.get(n.upper())
+                                     for n in nomes)
+                              else "sem texto")
             sem_texto.append(item)
             continue
         if desde > JANELA_DIAS:
@@ -198,10 +226,10 @@ def main():
                                                  " + ".join(c["cirurgias"])))
     if sem_texto:
         print()
-        print("  ⛔ SEM TEXTO PARA ESTA CIRURGIA (%d) — ninguém recebe:" % len(sem_texto))
+        print("  ⛔ NINGUÉM RECEBE (%d):" % len(sem_texto))
         for c in sem_texto:
-            print("    %s  há %2d dia(s)  %s" % (c["data"], c["desde"],
-                                                 " + ".join(c["cirurgias"])))
+            print("    %s  %-22s  %s" % (c["data"], " + ".join(c["cirurgias"]),
+                                         c.get("motivo", "?")))
     if sem_tel:
         print()
         print("  ⚠️  SEM TELEFONE NO CADASTRO (%d):" % len(sem_tel))
@@ -213,8 +241,10 @@ def main():
     if enviar and (sem_texto or sem_tel):
         linhas = ["⚠️ Pós-operatório NÃO enviado:"]
         for c in sem_texto:
-            linhas.append("• %s — %s (sem texto cadastrado para esta cirurgia)"
-                          % (c["data"].strftime("%d/%m"), " + ".join(c["cirurgias"])))
+            linhas.append("• %s — %s (%s)"
+                          % (c["data"].strftime("%d/%m"),
+                             " + ".join(c["cirurgias"]),
+                             c.get("motivo", "?")))
         for c in sem_tel:
             linhas.append("• %s — %s (sem telefone no cadastro)"
                           % (c["data"].strftime("%d/%m"), " + ".join(c["cirurgias"])))
@@ -256,7 +286,8 @@ def main():
             continue
         nome = cad.get("nome") or ""
         alvo = next(n for n in c["cirurgias"]
-                    if textos_pos_op.POR_CIRURGIA.get(n.upper()))
+                    if n.upper() in CIRURGIAS_HABILITADAS
+                    and textos_pos_op.POR_CIRURGIA.get(n.upper()))
 
         if agendados:
             acumulado += timedelta(

@@ -228,6 +228,33 @@ Siga a seção "Lembrete de consulta" do seu CLAUDE.md: poste o resumo NO GRUPO.
 <internal>Auto-resposta fixa ao paciente que respondeu ao lembrete. O script envia uma mensagem padrão (confirmado / secretaria entra em contato) uma vez por paciente e é silencioso (wakeAgent=false). Nenhuma ação sua é necessária.</internal>`,
   },
   {
+    // Orientação PÓS-operatória, na noite da cirurgia.
+    //
+    // ⛔ 18:45, horário definido pelo Thiago em 11/12/2026, e UMA passada só.
+    // O custo é conhecido: `FINALIZADO` é marcado quando a secretária fecha o
+    // prontuário, e cirurgia fechada depois das 18:45 não entra. O script NÃO
+    // manda no dia seguinte — o texto fala em "esta primeira noite" e
+    // chegaria errado — mas RELATA quem ficou de fora, para alguém decidir à
+    // mão. Se o atraso virar rotina, a resposta é uma segunda passada mais
+    // tarde, não alargar a janela.
+    //
+    // ⛔ SÓ LASIK por enquanto (mesma decisão). A catarata tem texto conferido
+    // e está desligada em `CIRURGIAS_HABILITADAS`, não apagada: a liberação é
+    // uma linha, não reescrever o texto.
+    //
+    // O script não envia: agenda uma task `once` por paciente, com 60 a 180 s
+    // entre elas, porque disparo em massa no mesmo segundo é o que faz a Meta
+    // bloquear o número.
+    id: 'marina-pos-op-noite',
+    group_folder: 'whatsapp_atendimento-dra-marina',
+    chat_jid: '120363287717747603@g.us',   // grupo Atendimento Dra Marina
+    schedule_value: '45 18 * * *',          // 18:45 (America/Fortaleza)
+    context_mode: 'isolated',
+    script: 'python3 /workspace/group/scripts/cirurgia_pos_op.py --enviar',
+    prompt: `\
+<internal>Orientação pós-operatória da noite. Busca cirurgias FINALIZADAS hoje, agenda o envio escalonado e some. Só acorda você quando alguém NÃO recebeu — cirurgia sem texto, não liberada, ou sem telefone.</internal>`,
+  },
+  {
     // Resumo DIÁRIO da fila viva: quem escreveu nos últimos 7 dias e não
     // marcou. Pedido pelo Thiago em 09/12/2026, para acompanhar a fila alguns
     // dias antes de decidir se manda mensagem de retomada aos leads frios.

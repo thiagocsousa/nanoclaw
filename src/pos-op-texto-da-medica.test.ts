@@ -67,7 +67,9 @@ describe('guardas do envio pós-operatório', () => {
   // ⛔ Marcador antes de agendar: errar deixando de mandar é melhor que mandar
   // orientação pós-cirúrgica em dobro.
   it('o marcador é gravado antes de agendar a task', () => {
-    expect(corpo(SCRIPT)).toContain('grava_estado(estado)\n        escreve_task');
+    expect(corpo(SCRIPT)).toContain(
+      'grava_estado(estado)\n        escreve_task',
+    );
   });
 
   // ⛔ ESCALONAMENTO (Thiago, 11/12/2026): nada de disparo em massa no mesmo
