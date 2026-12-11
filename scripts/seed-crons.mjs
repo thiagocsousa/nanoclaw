@@ -228,16 +228,6 @@ Siga a seção "Lembrete de consulta" do seu CLAUDE.md: poste o resumo NO GRUPO.
 <internal>Auto-resposta fixa ao paciente que respondeu ao lembrete. O script envia uma mensagem padrão (confirmado / secretaria entra em contato) uma vez por paciente e é silencioso (wakeAgent=false). Nenhuma ação sua é necessária.</internal>`,
   },
   {
-    id: 'marina-danfse',
-    group_folder: 'whatsapp_atendimento-dra-marina',
-    chat_jid: '120363287717747603@g.us',   // grupo Atendimento Dra Marina
-    schedule_value: '0,30 19-21 * * 1-5',    // 19h-21h, de meia em meia hora (America/Fortaleza)
-    context_mode: 'isolated',
-    script: 'python3 /workspace/group/scripts/nfse_danfse_pipeline.py',
-    prompt: `\
-<internal>Baixa os DANFSE pendentes e agenda a entrega ao paciente. Roda separado da emissão porque o download custa ~20s por nota e derrubaria a task de emissão no timeout de 180s. Fila vazia = não faz nada. Só acorda você quando alguma nota desistiu e precisa de envio manual.</internal>`,
-  },
-  {
     // Resumo DIÁRIO da fila viva: quem escreveu nos últimos 7 dias e não
     // marcou. Pedido pelo Thiago em 09/12/2026, para acompanhar a fila alguns
     // dias antes de decidir se manda mensagem de retomada aos leads frios.
@@ -373,9 +363,27 @@ for (const cron of MARINA_CRONS) {
   fixNextRun.run(next, cron.id, now);
 }
 
+// ⛔ REMOVE AS ÓRFÃS, como o bloco `flago-%` acima já fazia e este NÃO fazia.
+//
+// Descoberto em 11/12/2026 ao tirar `marina-danfse` da lista: sem isto, apagar
+// uma cron daqui não apaga NADA — a linha continua no banco com
+// `status='active'` e a tarefa segue disparando para sempre. Eu teria
+// "removido" a cron e ela continuaria rodando, que é a forma de erro mais
+// cara deste arquivo: o seeder é a fonte da verdade e passa a mentir.
+//
+// É a mesma lição do deploy que sobrescreve edição feita no banco, pelo
+// avesso: lá o banco não manda, aqui o arquivo precisava mandar de verdade.
+const validMarina = new Set(MARINA_CRONS.map(c => c.id));
+const staleMarina = [...existingMarina].filter(id => !validMarina.has(id));
+if (staleMarina.length) {
+  const delMarina = db.prepare('DELETE FROM scheduled_tasks WHERE id = ?');
+  for (const id of staleMarina) { delMarina.run(id); }
+  console.log(`seed-marina: removed stale crons: ${staleMarina.join(', ')}`);
+}
+
 db.close();
 console.log(`seed-crons: ${inserted} inserted, ${updated} updated, ${stale.length} removed`);
-console.log(`seed-marina: ${mi} inserted, ${mu} updated`);
+console.log(`seed-marina: ${mi} inserted, ${mu} updated, ${staleMarina.length} removed`);
 
 // ── Seed registered groups ────────────────────────────────────────────────────
 

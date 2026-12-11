@@ -178,8 +178,14 @@ def emitir_via_dps(escolhidos, pfx, pwd, chave_match):
 
     Diferenças que o chamador precisa saber:
       • não há protocolo de lote — cada nota é independente;
-      • não há codigo_verificacao, então o DANFSE atual não funciona
-        (ver "Fase 5 bloqueada" em docs/NFSE-DPS-MIGRACAO.md);
+      • não há codigo_verificacao — o que impede o DANFSE DO PORTAL, não o
+        PDF. Este comentário dizia "o DANFSE atual não funciona" e ficou
+        obsoleto no dia em que o gerador local da Receita Federal entrou:
+        o XML da NFS-e vem na própria resposta da emissão e `danfse_pdf()` o
+        converte sem precisar de código de verificação nenhum. Medido em
+        11/12/2026: a fila do caminho antigo (`nfse_danfse_pendentes.json`)
+        está vazia e intocada desde 06/10 — o portal não é usado desde a
+        migração, e a cron que o esvaziava foi removida;
       • falha de um item NÃO derruba os outros.
 
     `chave_match` é a lista de chaves que o main() usa para casar item ↔ nota
@@ -253,7 +259,9 @@ def emitir_via_dps(escolhidos, pfx, pwd, chave_match):
             numero = m.group(1) if m else ""
         notas.append({
             "numero": numero or chave[-12:],
-            "codigo_verificacao": None,     # a DPS não devolve — DANFSE pendente
+            # A DPS não devolve código de verificação. Isso só impediria o
+            # DANFSE do PORTAL; o PDF sai do XML abaixo, pelo gerador local.
+            "codigo_verificacao": None,
             "chave_acesso": chave,
             "rps_numero": chave_match[i],   # chave de casamento do main(), NÃO o nDPS
             "ndps": ndps,
