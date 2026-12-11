@@ -40,17 +40,38 @@ from clinica import assinatura
 from nome_paciente import primeiro_nome
 
 
+class TelefoneAusente(RuntimeError):
+    """O telefone da médica não chegou ao container.
+
+    ⛔ ISSO JÁ FOI PARA PACIENTE. Em 11/12/2026, duas pacientes recém-operadas
+    de LASIK receberam "se sentir dor forte ou a visão piorar, mande uma
+    mensagem direto para ela: **." — o slot renderizou vazio porque
+    `TELEFONE_MEDICA` não estava em `FORWARDED_ENV_VARS`.
+
+    Uma mensagem que manda o paciente procurar a médica SEM dizer como é pior
+    que não mandar mensagem nenhuma. Por isso a ausência levanta erro em vez
+    de virar string vazia: melhor o pipeline falhar ruidosamente e alguém
+    perceber do que entregar uma instrução de emergência truncada.
+    """
+
+
 def telefone_medica():
     """⚠️ Do ambiente, nunca do repositório. Ver `src/templates.ts`, que faz o
     mesmo para o agente — o número já vazou para o repo público uma vez."""
-    return (os.environ.get("TELEFONE_MEDICA") or "").strip()
+    t = (os.environ.get("TELEFONE_MEDICA") or "").strip()
+    if not t:
+        raise TelefoneAusente(
+            "TELEFONE_MEDICA ausente — confira FORWARDED_ENV_VARS em "
+            "src/container-runner.ts e a chave no .env")
+    return t
 
 
 # ⚠️ MINHA, não dela: deriva da assinatura "WhatsApp: ( 86 ) ..." do PDF.
 def _contato():
-    t = telefone_medica()
-    return ("\n\nQualquer dúvida, o WhatsApp da Dra. Marina Costa é %s." % t
-            if t else "")
+    # Sem `if t else ""`: `telefone_medica()` levanta se faltar. Engolir aqui
+    # foi exatamente o que deixou a mensagem sair truncada.
+    return ("\n\nQualquer dúvida, o WhatsApp da Dra. Marina Costa é %s."
+            % telefone_medica())
 
 
 # Ordem, títulos e frases idênticos ao PDF "ORIENTAÇÕES - FACO".

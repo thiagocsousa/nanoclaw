@@ -35,6 +35,16 @@ import { RegisteredGroup } from './types.js';
 // These are service credentials (Meta, Google Ads, etc.) — not Anthropic secrets.
 // Anthropic credentials are handled separately by the credential proxy.
 const FORWARDED_ENV_VARS = [
+  // ⛔ O TELEFONE DA MÉDICA. Faltava aqui, e em 11/12/2026 isso chegou a duas
+  // pacientes recém-operadas: a orientação pós-LASIK diz "se sentir dor forte
+  // ou a visão piorar, mande uma mensagem direto para ela: {telefone}", e o
+  // slot renderizou VAZIO — saiu "para ela: **." O host tinha a variável; o
+  // container, não, porque a lista é esta e ela não estava nela.
+  //
+  // ⚠️ A ausência agora é ERRO, não buraco: `textos_pos_op.py` e
+  // `textos_pre_op.py` recusam renderizar sem o telefone. Mas a correção de
+  // verdade é a variável chegar, e é esta linha.
+  'TELEFONE_MEDICA',
   // Meta
   'META_ACCESS_TOKEN',
   'META_AD_ACCOUNT_ID',
