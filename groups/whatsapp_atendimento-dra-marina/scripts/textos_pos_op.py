@@ -5,16 +5,13 @@ entrega hoje (entregue pelo Thiago em 11/12/2026). As frases estão literais e
 na ordem do documento; o que fiz foi formatar para WhatsApp. NENHUM MODELO
 GERA TEXTO AQUI.
 
-⛔ SÓ CATARATA TEM TEXTO, e esta é a limitação que importa. Dos três
-procedimentos que aparecem na agenda, só a catarata tem documento
-pós-operatório. PRK e LASIK não têm, e NÃO são adaptáveis a partir do da
-catarata: o PRK dói nos primeiros dias, cicatriza epitélio e costuma usar
-lente de contato terapêutica; a catarata não. Mandar o texto parecido seria
-pior que não mandar nada, então `texto()` devolve None e o coletor reclama.
+⛔ FALTA O PRK, e esta é a limitação que resta. Catarata e LASIK têm texto;
+PRK não, e NÃO é adaptável a partir dos outros: ele dói nos primeiros dias, cicatriza epitélio e costuma usar
+lente de contato terapêutica. Mandar o texto parecido seria pior que não
+mandar nada, então `texto()` devolve None e o coletor reclama.
 
-Medido em 11/12/2026, para dimensionar o buraco: das 12 cirurgias finalizadas
-no último ano, 6 foram catarata, 4 PRK e 2 LASIK. Metade dos pacientes
-operados fica sem pós-operatório até esses dois textos existirem.
+Medido em 11/12/2026: das 12 cirurgias finalizadas no último ano, 6 foram
+catarata, 4 PRK e 2 LASIK. Com catarata e LASIK cobertos, falta 1 em cada 3.
 
 ⚠️ UMA FRASE É MINHA: a linha de contato, que deriva da assinatura
 "WhatsApp : ( 86 ) ..." do rodapé do PDF. O telefone vem de `TELEFONE_MEDICA`
@@ -92,9 +89,47 @@ CATARATA = (
     "qualquer dúvida."
 )
 
-# ⛔ "CIRURGIA PRK" e "CIRURGIA LASIK" NÃO ESTÃO AQUI. Ver o aviso no topo.
+
+# Texto entregue pelo Thiago em 11/12/2026 como o pós-operatório do LASIK.
+#
+# ⚠️ DE FORMA DIFERENTE DO DA CATARATA, e de propósito: este é um recado de
+# PRIMEIRA NOITE — curto, para ler no celular logo depois de chegar em casa,
+# com um olho ainda incomodado. O da catarata é o guia completo, com as
+# restrições de 5, 7, 15 e 30 dias. São gêneros diferentes, não versões do
+# mesmo texto.
+#
+# ⚠️ O conteúdo é dele; meu foi só a forma: emojis (pedidos), negrito nas
+# palavras que a pessoa precisa achar correndo no escuro — "5 minutos", "dor
+# forte", "visão piorou", o telefone — e o telefone virando slot do ambiente.
+# Tirei um ponto final duplicado em "Descanse bem..".
+#
+# ⚠️ O NOME DA MÉDICA APARECE DUAS VEZES, não quatro. O original dizia
+# "Dra. Marina" em quatro lugares; a pedido do Thiago virou pronome nos dois
+# últimos. A primeira menção fica porque é ela que dá autoridade à instrução,
+# e a da assinatura fica porque é a mesma das outras mensagens deste número.
+LASIK = (
+    "Oi, *{primeiro_nome}*.\n\n"
+    "Esperamos que você esteja conseguindo descansar um pouco depois da "
+    "cirurgia.\n\n"
+    "A Dra. Marina pediu que a gente te lembrasse de alguns cuidados para "
+    "esta primeira noite.\n\n"
+    "👁 É comum sentir ardência, lacrimejar e enxergar um pouco embaçado nas "
+    "primeiras horas.\n\n"
+    "💧 Use os colírios nos horários da receita. Se dois estiverem previstos "
+    "para o mesmo horário, espere *5 minutos* entre eles.\n\n"
+    "🚫 Evite esfregar os olhos e durma com o protetor, como foi orientado.\n\n"
+    "⚠️ Se sentir *dor forte* ou perceber que a *visão piorou*, mande uma "
+    "mensagem direto para ela: *{telefone_medica}*.\n\n"
+    "📅 Ela te espera para o retorno no dia e no horário combinados.\n\n"
+    "Descanse bem. ❤️"
+)
+
+# ⛔ "CIRURGIA PRK" CONTINUA DE FORA. É o último buraco: 4 das 12 cirurgias do
+# último ano. PRK dói nos primeiros dias e cicatriza epitélio — nem o texto da
+# catarata nem o do LASIK servem.
 POR_CIRURGIA = {
     "CIRURGIA CATARATA": CATARATA,
+    "CIRURGIA LASIK": LASIK,
 }
 
 
@@ -107,5 +142,10 @@ def texto(cirurgia, nome_completo):
     t = POR_CIRURGIA.get((cirurgia or "").strip().upper())
     if not t:
         return None
-    return (t.format(primeiro_nome=primeiro_nome(nome_completo))
-            + _contato() + "\n\n" + assinatura())
+    # ⚠️ O telefone é slot em uns textos e vem do rodapé em outros. Passar
+    # sempre, e só anexar `_contato()` a quem NÃO o traz no corpo, evita o
+    # paciente ler o mesmo número duas vezes.
+    corpo = t.format(primeiro_nome=primeiro_nome(nome_completo),
+                     telefone_medica=telefone_medica())
+    rodape = "" if "{telefone_medica}" in t else _contato()
+    return corpo + rodape + "\n\n" + assinatura()

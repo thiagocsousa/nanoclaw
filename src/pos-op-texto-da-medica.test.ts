@@ -1,0 +1,106 @@
+import fs from 'fs';
+import path from 'path';
+
+import { describe, expect, it } from 'vitest';
+
+/**
+ * ⛔ A orientação PÓS-operatória é conteúdo médico e é da Dra. Marina. Este
+ * teste não julga o texto — cobra o que, mudando em silêncio, faria o
+ * paciente errado receber a mensagem errada.
+ */
+const PASTA = path.join(
+  process.cwd(),
+  'groups/whatsapp_atendimento-dra-marina/scripts',
+);
+const TEXTOS = fs.readFileSync(path.join(PASTA, 'textos_pos_op.py'), 'utf-8');
+const SCRIPT = fs.readFileSync(path.join(PASTA, 'cirurgia_pos_op.py'), 'utf-8');
+const corpo = (f: string) =>
+  f
+    .split('\n')
+    .filter((l) => !l.trim().startsWith('#'))
+    .join('\n');
+const MAPA = TEXTOS.slice(
+  TEXTOS.indexOf('POR_CIRURGIA = {'),
+  TEXTOS.indexOf('def texto('),
+);
+
+describe('texto pós-operatório', () => {
+  // ⛔ PRK continua sem texto: dói nos primeiros dias e cicatriza epitélio —
+  // nem o da catarata nem o do LASIK servem. 4 das 12 cirurgias do último ano.
+  it('cada cirurgia tem o SEU texto, e o PRK não tem nenhum', () => {
+    expect(MAPA).toContain('CIRURGIA CATARATA');
+    expect(MAPA).toContain('CIRURGIA LASIK');
+    expect(MAPA).not.toContain('CIRURGIA PRK');
+  });
+
+  // ⛔ O desenho é um texto POR CIRURGIA (Thiago, 11/12/2026). Dois
+  // procedimentos apontando para a mesma constante seria reusar texto entre
+  // recuperações diferentes — o erro que o mapa existe para impedir.
+  it('nenhum texto é reusado entre duas cirurgias', () => {
+    const alvos = [...MAPA.matchAll(/"CIRURGIA [^"]+":\s*(\w+)/g)].map(
+      (m) => m[1],
+    );
+    expect(alvos.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(alvos).size, `textos reusados: ${alvos}`).toBe(alvos.length);
+  });
+
+  // ⛔ O repositório é PÚBLICO e o telefone da médica já vazou uma vez.
+  it('o telefone vem do ambiente, nunca do arquivo', () => {
+    expect(TEXTOS).toContain('TELEFONE_MEDICA');
+    expect(TEXTOS).not.toMatch(/\b9?\d{4}[-\s]?\d{4}\b/);
+  });
+
+  // ⚠️ O paciente não pode ler o mesmo número duas vezes: um texto traz o
+  // telefone no corpo, o outro recebe o rodapé. Nunca os dois.
+  it('o telefone não aparece duplicado em nenhum texto', () => {
+    expect(corpo(TEXTOS)).toContain('"{telefone_medica}" in t');
+  });
+});
+
+describe('guardas do envio pós-operatório', () => {
+  // ⛔ AGENDADO é cirurgia que não aconteceu; CANCELADO é a que não vai
+  // acontecer. Pós-operatório para qualquer um dos dois assusta o paciente.
+  it('só FINALIZADO dispara', () => {
+    expect(corpo(SCRIPT)).toContain('STATUS_VALIDOS = {cnn.STATUS_COMPARECEU}');
+  });
+
+  // ⛔ Marcador antes do envio: errar deixando de mandar é melhor que mandar
+  // orientação pós-cirúrgica em dobro.
+  it('o marcador é gravado antes de escrever o IPC', () => {
+    expect(corpo(SCRIPT)).toContain(
+      'grava_estado(estado)\n        escreve_ipc',
+    );
+  });
+
+  it('modo seco é o padrão', () => {
+    const c = corpo(SCRIPT);
+    expect(c).toContain('enviar = "--enviar" in sys.argv');
+    expect(c).toContain('if not enviar:');
+  });
+
+  // A mensagem sai de noite: orientação cirúrgica às 3h da manhã assusta.
+  it('a janela de envio é noturna', () => {
+    const m = corpo(SCRIPT).match(/HORA_MIN, HORA_MAX = (\d+), (\d+)/);
+    expect(m, 'faltou a janela de horário').not.toBeNull();
+    expect(Number(m![1])).toBeGreaterThanOrEqual(17);
+    expect(Number(m![2])).toBeLessThanOrEqual(23);
+  });
+
+  it('cirurgia sem texto nunca vira envio', () => {
+    const c = corpo(SCRIPT);
+    const i = c.indexOf('sem_texto.append(item)');
+    expect(i).toBeGreaterThan(-1);
+    expect(c.slice(i, i + 80)).toContain('continue');
+  });
+
+  it('a origem está na allowlist e bate com o script', () => {
+    const ipc = fs.readFileSync(path.join(process.cwd(), 'src/ipc.ts'), 'utf-8');
+    expect(
+      ipc.slice(
+        ipc.indexOf('DM_ALLOWED_ORIGINS'),
+        ipc.indexOf('export function patientDmBlocked'),
+      ),
+    ).toContain("'send_pos_op'");
+    expect(SCRIPT).toContain('ORIGIN = "send_pos_op"');
+  });
+});
