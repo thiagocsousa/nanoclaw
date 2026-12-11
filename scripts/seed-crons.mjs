@@ -313,8 +313,18 @@ for (const cron of CRONS) {
 const validIds = new Set(CRONS.map(c => c.id));
 const stale = [...existing].filter(id => !validIds.has(id));
 if (stale.length) {
+  // ⛔ OS LOGS PRIMEIRO. `task_run_logs.task_id` tem FOREIGN KEY para
+  // `scheduled_tasks(id)`: apagar só a task dá SQLITE_CONSTRAINT_FOREIGNKEY e
+  // DERRUBA O DEPLOY INTEIRO no passo de semeadura. É o que aconteceu em
+  // 11/12/2026, na primeira vez que uma remoção encontrou uma cron que já
+  // tinha rodado alguma vez. Este bloco carregava a mesma falha havia meses e
+  // nunca disparou — só porque nenhuma `flago-*` removida tinha histórico.
+  //
+  // A forma certa já existia em `deleteTask` (`src/db.ts`), que apaga os logs
+  // antes. Copiada para cá em vez de reinventada.
+  const delLogs = db.prepare('DELETE FROM task_run_logs WHERE task_id = ?');
   const del = db.prepare('DELETE FROM scheduled_tasks WHERE id = ?');
-  for (const id of stale) { del.run(id); }
+  for (const id of stale) { delLogs.run(id); del.run(id); }
   console.log(`seed-crons: removed stale crons: ${stale.join(', ')}`);
 }
 
@@ -376,8 +386,10 @@ for (const cron of MARINA_CRONS) {
 const validMarina = new Set(MARINA_CRONS.map(c => c.id));
 const staleMarina = [...existingMarina].filter(id => !validMarina.has(id));
 if (staleMarina.length) {
+  // Os logs antes da task — ver o ⛔ no bloco `flago-%` acima.
+  const delLogsMarina = db.prepare('DELETE FROM task_run_logs WHERE task_id = ?');
   const delMarina = db.prepare('DELETE FROM scheduled_tasks WHERE id = ?');
-  for (const id of staleMarina) { delMarina.run(id); }
+  for (const id of staleMarina) { delLogsMarina.run(id); delMarina.run(id); }
   console.log(`seed-marina: removed stale crons: ${staleMarina.join(', ')}`);
 }
 

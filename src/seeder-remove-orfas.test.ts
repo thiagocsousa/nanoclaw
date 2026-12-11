@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
+import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -23,18 +24,20 @@ const FONTE = fs.readFileSync(
 );
 
 describe('o seeder remove as crons órfãs', () => {
-  // Cada prefixo semeado precisa do seu DELETE. Se um bloco novo entrar sem
-  // remoção, este teste não o pega — por isso o segundo teste conta os blocos.
-  it.each(['flago', 'marina'])(
-    'o bloco %s apaga do banco o que saiu da lista',
-    (prefixo) => {
-      const stale = new RegExp(
-        `stale${prefixo === 'flago' ? '\\b' : 'Marina'}[\\s\\S]{0,400}?DELETE FROM scheduled_tasks`,
-        'i',
+  // ⚠️ A primeira versão disto casava `stale…DELETE` dentro de 400 caracteres
+  // e quebrou assim que um comentário entrou no meio — teste que depende de
+  // distância no arquivo. O que importa é que cada conjunto semeado tenha o
+  // seu conjunto de órfãs calculado e apagado, e isso se verifica por nome.
+  it('cada conjunto semeado calcula as suas órfãs', () => {
+    for (const nome of ['stale', 'staleMarina']) {
+      expect(FONTE, `${nome} não é calculado`).toMatch(
+        new RegExp(`const ${nome} = \\[\\.\\.\\.\\w+\\]\\.filter`),
       );
-      expect(FONTE).toMatch(stale);
-    },
-  );
+      expect(FONTE, `${nome} não é usado para apagar`).toMatch(
+        new RegExp(`for \\(const id of ${nome}\\)`),
+      );
+    }
+  });
 
   it('todo conjunto semeado tem uma remoção correspondente', () => {
     // Um `existing*` é um conjunto lido do banco para comparar com a lista.
@@ -47,6 +50,66 @@ describe('o seeder remove as crons órfãs', () => {
       deletes?.length,
       `${conjuntos.length} conjuntos semeados, ${deletes?.length ?? 0} DELETE`,
     ).toBe(conjuntos.length);
+  });
+
+  /**
+   * ⛔ OS LOGS ANTES DA TASK. `task_run_logs.task_id` tem FOREIGN KEY para
+   * `scheduled_tasks(id)`: apagar só a task dá SQLITE_CONSTRAINT_FOREIGNKEY e
+   * DERRUBA O DEPLOY no passo de semeadura — foi o que aconteceu em
+   * 11/12/2026, na primeira vez que uma remoção encontrou uma cron que já
+   * tinha rodado. O bloco `flago-%` carregava a mesma falha havia meses e
+   * nunca disparou, só porque nenhuma removida tinha histórico.
+   */
+  //
+  // ⚠️ A primeira versão olhava se a string 'DELETE FROM task_run_logs'
+  // aparecia no bloco — e passou verde com a CHAMADA removida, porque o
+  // `db.prepare(...)` continuava lá. Verificar menção não é verificar
+  // execução. Agora olha o CORPO DO LAÇO, que é onde o apagar acontece.
+  it('cada laço de remoção executa os dois deletes, logs primeiro', () => {
+    const lacos = [...FONTE.matchAll(/for \(const id of \w+\) \{([^}]*)\}/g)]
+      .map((m) => m[1])
+      .filter((corpo) => corpo.includes('.run(id)'));
+    expect(lacos.length, 'esperava um laço de remoção por bloco').toBe(2);
+    for (const corpo of lacos) {
+      const chamadas = [...corpo.matchAll(/(\w+)\.run\(id\)/g)].map(
+        (m) => m[1],
+      );
+      expect(chamadas.length, `só ${chamadas.length} delete: ${corpo}`).toBe(2);
+      expect(
+        chamadas[0].toLowerCase(),
+        'o primeiro delete tem de ser o dos logs',
+      ).toContain('log');
+    }
+  });
+
+  // E a prova de que a ordem importa de verdade, não por superstição.
+  it('a ordem inversa realmente estoura a foreign key', () => {
+    const db = new Database(':memory:');
+    db.exec(`
+      CREATE TABLE scheduled_tasks (id TEXT PRIMARY KEY);
+      CREATE TABLE task_run_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        task_id TEXT NOT NULL,
+        FOREIGN KEY (task_id) REFERENCES scheduled_tasks(id)
+      );
+    `);
+    const semear = () => {
+      db.exec("DELETE FROM task_run_logs; DELETE FROM scheduled_tasks");
+      db.prepare('INSERT INTO scheduled_tasks (id) VALUES (?)').run('x');
+      db.prepare('INSERT INTO task_run_logs (task_id) VALUES (?)').run('x');
+    };
+
+    semear();
+    expect(() =>
+      db.prepare('DELETE FROM scheduled_tasks WHERE id = ?').run('x'),
+    ).toThrow(/FOREIGN KEY/i);
+
+    semear();
+    expect(() => {
+      db.prepare('DELETE FROM task_run_logs WHERE task_id = ?').run('x');
+      db.prepare('DELETE FROM scheduled_tasks WHERE id = ?').run('x');
+    }).not.toThrow();
+    db.close();
   });
 
   // A cron do DANFSE saiu em 11/12/2026: o PDF nasce dentro da emissão, do XML
