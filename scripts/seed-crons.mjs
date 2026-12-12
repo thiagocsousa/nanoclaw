@@ -228,6 +228,28 @@ Siga a seção "Lembrete de consulta" do seu CLAUDE.md: poste o resumo NO GRUPO.
 <internal>Auto-resposta fixa ao paciente que respondeu ao lembrete. O script envia uma mensagem padrão (confirmado / secretaria entra em contato) uma vez por paciente e é silencioso (wakeAgent=false). Nenhuma ação sua é necessária.</internal>`,
   },
   {
+    // Retrato diário dos telefones que a clínica conhece.
+    //
+    // ⛔ É A FONTE DE "CONTATO NOVO" DA LARA (ver `src/contato-novo.ts`). Ela
+    // só abre turno para quem nunca escreveu E não tem cadastro; o canal é
+    // Node e não fala com a CNN, então lê este arquivo.
+    //
+    // ⚠️ SE ESTA CRON PARAR, a Lara CALA em vez de falar demais: sem retrato,
+    // `avaliaContato` devolve `sem-retrato` e ninguém é novo. É o lado certo
+    // de errar, mas é silencioso — some do relatório e ninguém nota. Vale
+    // olhar no resumo semanal se o número de "não é novo" explodir.
+    //
+    // 5h: antes de qualquer expediente, e longe das outras tarefas.
+    id: 'marina-pacientes-conhecidos',
+    group_folder: 'whatsapp_atendimento-dra-marina',
+    chat_jid: '120363287717747603@g.us',
+    schedule_value: '0 5 * * *',
+    context_mode: 'isolated',
+    script: 'python3 /workspace/group/scripts/pacientes_conhecidos.py',
+    prompt: `\
+<internal>Retrato dos telefones conhecidos, usado para decidir se um contato é novo. Só leitura, nenhuma mensagem. Nenhuma ação sua é necessária.</internal>`,
+  },
+  {
     // Resumo SEMANAL para quem é dono da clínica. Só leitura, nada ao
     // paciente — fala com o grupo.
     //

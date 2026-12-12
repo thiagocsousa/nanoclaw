@@ -48,6 +48,12 @@ import {
 import { readEnvFile } from '../env.js';
 import { politicaDeRotacao } from '../rotacao-jsonl.js';
 import {
+  avaliaContato,
+  chaveTelefone,
+  type LinhaSla,
+} from '../contato-novo.js';
+import { destinoDaRevisao } from '../revisao-humana.js';
+import {
   referralDeMensagem,
   temAlgumSinal,
   type ReferralDeAnuncio,
@@ -774,6 +780,65 @@ export class WhatsAppChannel implements Channel {
     return content;
   }
 
+  /**
+   * Quem já conversou com este número, em chaves de telefone.
+   *
+   * ⚠️ Montado UMA vez a partir do `atendimento_sla.jsonl` (3,4 MB) e mantido
+   * em memória: ler o arquivo a cada mensagem seria I/O síncrono no loop de
+   * eventos que atende todas as conversas. Cada mensagem nova entra no
+   * conjunto depois de avaliada, então contato que escreveu há cinco minutos
+   * não volta a parecer novo.
+   */
+  private jaConversaram: Set<string> | null = null;
+  private conhecidos: { chaves: Set<string>; mtime: number } | null = null;
+
+  private carregaJaConversaram(folder: string): Set<string> {
+    if (this.jaConversaram) return this.jaConversaram;
+    const set = new Set<string>();
+    try {
+      const p = path.join(GROUPS_DIR, folder, 'atendimento_sla.jsonl');
+      for (const linha of fs.readFileSync(p, 'utf-8').split('\n')) {
+        if (!linha.trim()) continue;
+        try {
+          const l = JSON.parse(linha) as LinhaSla;
+          const k = chaveTelefone((l.phone || l.jid || '').split('@')[0] || '');
+          if (k) set.add(k);
+        } catch {
+          /* linha corrompida não derruba a carga */
+        }
+      }
+    } catch (err) {
+      logger.warn({ err }, 'contato-novo: não li o SLA');
+    }
+    logger.info({ n: set.size }, 'contato-novo: histórico carregado');
+    this.jaConversaram = set;
+    return set;
+  }
+
+  /**
+   * ⛔ RECARREGA PELO mtime. O retrato é gerado por cron diário; sem releitura
+   * o processo ficaria semanas com a foto do dia em que subiu, e todo paciente
+   * novo da clínica apareceria como desconhecido para sempre.
+   */
+  private carregaConhecidos(folder: string): Set<string> {
+    const p = path.join(GROUPS_DIR, folder, 'pacientes_conhecidos.json');
+    try {
+      const m = fs.statSync(p).mtimeMs;
+      if (this.conhecidos && this.conhecidos.mtime === m) {
+        return this.conhecidos.chaves;
+      }
+      const lista = JSON.parse(fs.readFileSync(p, 'utf-8')) as string[];
+      this.conhecidos = { chaves: new Set(lista), mtime: m };
+      logger.info({ n: lista.length }, 'contato-novo: retrato recarregado');
+      return this.conhecidos.chaves;
+    } catch (err) {
+      // ⛔ Sem retrato, `avaliaContato` devolve `sem-retrato` e NINGUÉM é
+      // novo. Falhar fechado: o custo é a Lara calar, não falar com a base.
+      logger.warn({ err }, 'contato-novo: sem retrato de pacientes');
+      return new Set();
+    }
+  }
+
   private async processaDmsEmObservacao(
     messages: import('@whiskeysockets/baileys').WAMessage[],
     tipo?: string,
@@ -828,6 +893,40 @@ export class WhatsAppChannel implements Channel {
         // observação, e é o que alimenta a Lara. Sem resolver o LID, a
         // conversa chega com identidade que não casa com nenhuma pasta.
         const chatJid = await this.chatJidDeEntrada(msg);
+
+        // ⛔ A LARA SÓ FALA COM CONTATO NOVO (Thiago, 12/12/2026). Ver
+        // `src/contato-novo.ts` para o porquê e para a armadilha da ordem.
+        const dono = this.opts.groupFolderOwner || folder;
+        const veredito = avaliaContato(
+          chatJid,
+          [],   // o histórico vem do conjunto em memória, não de reler o SLA
+          msg.key.id || '',
+          this.carregaConhecidos(dono),
+        );
+        const chave = chaveTelefone(chatJid.split('@')[0] || '');
+        const conhecidosSla = this.carregaJaConversaram(dono);
+        const jaFalou = !!chave && conhecidosSla.has(chave);
+        if (chave) conhecidosSla.add(chave);
+        if (!veredito.novo || jaFalou) {
+          const motivo = jaFalou ? 'ja-conversou' : veredito.motivo;
+          logger.info(
+            { jid: chatJid, motivo },
+            'contato-novo: NÃO é novo — a Lara não abre turno',
+          );
+          // Em observação nada vai ao paciente: o aviso vai para a revisão,
+          // para você ver quem teria recebido a mensagem padrão.
+          const d = destinoDaRevisao();
+          void this.sendMessage(
+            d.jid,
+            `🔕 *${chatJid.split('@')[0]}* escreveu fora do expediente e ` +
+              `NÃO é contato novo (${motivo}).\n` +
+              `A Lara não respondeu. Mandaria a mensagem padrão de ` +
+              `indisponibilidade.`,
+            'alerta',
+          ).catch(() => undefined);
+          continue;
+        }
+
         // ⚠️ A MESMA extração do caminho normal. Até 22/10/2026 aqui havia uma
         // cópia pobre — só texto e legenda —, e áudio e PDF morriam no
         // `continue` abaixo, sem log. Ver `conteudoDaMensagem`.
