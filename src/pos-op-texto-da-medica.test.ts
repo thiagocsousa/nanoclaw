@@ -81,11 +81,14 @@ describe('guardas do envio pós-operatório', () => {
     expect(c).toContain('INTERVALO_MIN, INTERVALO_MAX');
     expect(c).toMatch(/random\.randint\(\s*INTERVALO_MIN,\s*INTERVALO_MAX\)/);
     expect(c).toContain('"schedule_type": "once"');
-    // ⚠️ O coletor AINDA escreve mensagem — para o GRUPO da clínica, em
-    // `avisa_grupo`. O que ele não pode fazer é endereçar PACIENTE, e isso se
-    // vê pelo `chatJid`: aviso ao grupo não tem um. A primeira versão deste
-    // teste proibia `"type": "message"` e caiu no próprio aviso ao grupo.
-    expect(c).not.toContain('"chatJid"');
+    // ⚠️ O coletor escreve mensagem SIM — para o GRUPO, em `avisa_grupo`, e
+    // desde 12/12/2026 com `chatJid`, porque sem ele o IPC apaga o arquivo em
+    // silêncio. Então "não tem chatJid" deixou de ser prova de nada: a
+    // propriedade real é o DESTINO. Grupo termina em `@g.us`; paciente, em
+    // `@s.whatsapp.net`. A versão anterior deste teste usava o atalho errado
+    // e quebrou quando o aviso ao grupo ganhou destino.
+    expect(c).not.toContain('@s.whatsapp.net');
+    expect(c).toContain('CHAT_JID');
     expect(c).toContain('send_pos_op.py');
     // E o sleep não é o mecanismo.
     expect(c).not.toMatch(/time\.sleep\((?!0\.05)/);

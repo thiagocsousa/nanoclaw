@@ -26,6 +26,7 @@ Uso:
     python3 perguntas.py --seco
 """
 import json
+import os
 import random
 import re
 import string
@@ -39,6 +40,20 @@ GRUPO = Path("/workspace/group")
 SLA = GRUPO / "atendimento_sla.jsonl"
 IPC_MESSAGES_DIR = Path("/workspace/ipc/messages")
 GROUP_FOLDER = "whatsapp_atendimento-dra-marina"
+# ⛔ `chatJid` É OBRIGATÓRIO, e a falta dele é SILENCIOSA. O laço de
+# `src/ipc.ts` só trata a mensagem quando `data.chatJid && data.text`; sem
+# `chatJid` o arquivo atravessa todos os `if` e cai no `fs.unlinkSync`
+# incondicional do fim do bloco — apagado sem enviar e SEM LOG.
+#
+# Descoberto em 12/12/2026 porque o Thiago perguntou "esse resumo vai pra
+# onde?". A resposta era: lugar nenhum. Seis scripts meus tinham o mesmo
+# defeito e nenhum tinha sido exercitado em produção ainda.
+#
+# O destino segue a convenção de `crm_fila.py` e `sla_monitor.py`: o número do
+# Thiago, por env, pasta `whatsapp_main`.
+RELATORIO_JID = os.environ.get("RELATORIO_JID", "558681512111@s.whatsapp.net")
+RELATORIO_FOLDER = os.environ.get("RELATORIO_FOLDER", "whatsapp_main")
+
 
 # Ordem importa: casa a PRIMEIRA que bater. As mais específicas primeiro.
 INTENCOES = [
@@ -89,7 +104,9 @@ def manda_ao_grupo(texto):
     fp = IPC_MESSAGES_DIR / ("%d-%s.json" % (int(time.time() * 1000), rand_id()))
     tmp = Path(str(fp) + ".tmp")
     tmp.write_text(json.dumps({
-        "type": "message", "origin": "perguntas", "groupFolder": GROUP_FOLDER,
+        "type": "message", "origin": "perguntas",
+        "chatJid": RELATORIO_JID,   # obrigatório; ver o ⛔ acima
+        "groupFolder": RELATORIO_FOLDER,
         "text": texto,
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime()),
     }, ensure_ascii=False, indent=2), encoding="utf-8")

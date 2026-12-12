@@ -119,12 +119,21 @@ def escreve_task(dados):
 
 
 def avisa_grupo(texto):
-    """Recado para o GRUPO da clínica — nunca para paciente."""
+    """Recado para o GRUPO da clínica — nunca para paciente.
+
+    ⛔ `chatJid` É OBRIGATÓRIO e a falta dele é SILENCIOSA: o laço de
+    `src/ipc.ts` só trata quando `data.chatJid && data.text`, e sem isso o
+    arquivo cai no `fs.unlinkSync` incondicional — apagado sem enviar e sem
+    log. Esta função nasceu sem `chatJid` em 11/12/2026 e nunca chegou a ser
+    exercitada; se uma cirurgia sem texto tivesse aparecido, o aviso de que
+    um paciente ficou sem orientação teria sumido calado.
+    """
     IPC_MESSAGES_DIR.mkdir(parents=True, exist_ok=True)
     fp = IPC_MESSAGES_DIR / ("%d-%s.json" % (int(time.time() * 1000), rand_id()))
     tmp = Path(str(fp) + ".tmp")
     tmp.write_text(json.dumps({
         "type": "message", "origin": ORIGIN, "groupFolder": GROUP_FOLDER,
+        "chatJid": CHAT_JID,   # o grupo; ver o ⛔ acima
         "text": texto,
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime()),
     }, ensure_ascii=False, indent=2), encoding="utf-8")

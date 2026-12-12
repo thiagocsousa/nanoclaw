@@ -82,8 +82,14 @@ describe('guardas do envio', () => {
     const c = corpo(SCRIPT);
     expect(c).toMatch(/random\.randint\(\s*INTERVALO_MIN,\s*INTERVALO_MAX\)/);
     expect(c).toContain('"schedule_type": "once"');
-    // Não endereça paciente: quem faz isso é o send_pre_op.
-    expect(c).not.toContain('"chatJid"');
+    // ⚠️ O coletor escreve mensagem SIM — para o GRUPO, em `avisa_grupo`, e
+    // desde 12/12/2026 com `chatJid`, porque sem ele o IPC apaga o arquivo em
+    // silêncio. Então "não tem chatJid" deixou de ser prova de nada: a
+    // propriedade real é o DESTINO. Grupo termina em `@g.us`; paciente, em
+    // `@s.whatsapp.net`. A versão anterior deste teste usava o atalho errado
+    // e quebrou quando o aviso ao grupo ganhou destino.
+    expect(c).not.toContain('@s.whatsapp.net');
+    expect(c).toContain('CHAT_JID');
     expect(c).toContain('send_pre_op.py');
   });
 
