@@ -96,20 +96,18 @@ def manda_ao_grupo(texto):
     tmp.rename(fp)
 
 
-def main():
-    dias = 30
-    if "--dias" in sys.argv:
-        dias = int(sys.argv[sys.argv.index("--dias") + 1])
-    seco = "--seco" in sys.argv
+def calcula(dias=30):
+    """(pessoas, temas ordenados, não classificadas) — sem imprimir nem mandar.
+
+    ⚠️ Existe para o `resumo_semanal.py` reusar a mesma taxonomia. Duas listas
+    de intenção divergiriam, e aí o resumo e o relatório diriam números
+    diferentes para a mesma pergunta.
+    """
     corte = (date.today() - timedelta(days=dias)).isoformat()
-
     if not SLA.exists():
-        print("sem atendimento_sla.jsonl."); print(json.dumps({"wakeAgent": False})); return
-
-    # ⚠️ Conta PESSOAS, não mensagens: quem repete a mesma pergunta em cinco
-    # mensagens é uma pessoa com uma dúvida, não cinco.
+        return set(), [], {}
     por_intencao = {nome: set() for nome, _ in INTENCOES}
-    nao_class, pessoas, sem_pergunta = {}, set(), set()
+    nao_class, pessoas = {}, set()
     for linha in SLA.open(encoding="utf-8"):
         try:
             m = json.loads(linha)
@@ -119,11 +117,10 @@ def main():
             continue
         jid = m.get("jid")
         t = (m.get("text") or "").strip()
-        if not t or t.startswith("["):   # [áudio], [imagem], [documento]
+        if not t or t.startswith("["):
             continue
         pessoas.add(jid)
         if NAO_E_PERGUNTA.match(t):
-            sem_pergunta.add(jid)
             continue
         for nome, rx in INTENCOES:
             if re.search(rx, t, re.I):
@@ -131,21 +128,34 @@ def main():
                 break
         else:
             nao_class.setdefault(jid, t[:70].replace("\n", " "))
+    temas = sorted(((n, s) for n, s in por_intencao.items() if s),
+                   key=lambda x: -len(x[1]))
+    return pessoas, temas, nao_class
+
+
+def main():
+    dias = 30
+    if "--dias" in sys.argv:
+        dias = int(sys.argv[sys.argv.index("--dias") + 1])
+    seco = "--seco" in sys.argv
+    pessoas, temas, nao_class = calcula(dias)
+    if not pessoas:
+        print("sem dados.")
+        print(json.dumps({"wakeAgent": False}))
+        return
 
     # ⚠️ Quem tocou em ALGUM tema. A primeira versão subtraía quem alguma vez
     # mandou saudação — que é quase todo mundo — e anunciava "18 fizeram
     # alguma pergunta" em 351 pessoas.
-    com_tema = set().union(*por_intencao.values()) if por_intencao else set()
+    com_tema = set().union(*(s for _, s in temas)) if temas else set()
     L = ["💬 *Sobre o que falaram* — últimos %d dias" % dias]
     L.append("")
     L.append("%d pessoas escreveram · %d tocaram em algum tema abaixo"
              % (len(pessoas), len(com_tema)))
     L.append("_uma pessoa entra em todo tema que mencionou_")
     L.append("")
-    ordenado = sorted(((n, len(s)) for n, s in por_intencao.items() if s),
-                      key=lambda x: -x[1])
-    for nome, n in ordenado:
-        L.append("• %3d  %s" % (n, nome))
+    for nome, jids in temas:
+        L.append("• %3d  %s" % (len(jids), nome))
 
     # ⚠️ Não é rodapé: é a lista do que o classificador ainda não sabe ler.
     if nao_class:
@@ -161,9 +171,10 @@ def main():
     print(json.dumps({"wakeAgent": False}))
 
 
-try:
+if __name__ == "__main__":
+  try:
     main()
-except Exception as e:
+  except Exception as e:
     import traceback
     tb = traceback.format_exc()
     try:

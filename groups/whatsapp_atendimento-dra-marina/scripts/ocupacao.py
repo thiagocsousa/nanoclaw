@@ -101,15 +101,7 @@ def faixa(hora):
         return None
 
 
-def main():
-    semanas = 4
-    if "--semanas" in sys.argv:
-        semanas = int(sys.argv[sys.argv.index("--semanas") + 1])
-    seco = "--seco" in sys.argv
-
-    hoje = date.today()
-    fim = hoje + timedelta(weeks=semanas)
-
+def _apura(hoje, fim, semanas):
     # ⛔ A janela REAL: onde a clínica atendeu nas últimas 8 semanas. Ver o
     # aviso no topo. O piso de 3 evita que um atendimento solto num sábado de
     # madrugada vire "faixa de trabalho".
@@ -127,9 +119,7 @@ def main():
             hist[(d.weekday(), h)] += 1
     JANELA_REAL = {k for k, n in hist.items() if n >= 3}
     if not JANELA_REAL:
-        print("histórico insuficiente para inferir a janela de trabalho.")
-        print(json.dumps({"wakeAgent": False}))
-        return
+        return None
 
     marcado = defaultdict(int)
     por_semana = defaultdict(lambda: [0, 0])
@@ -181,6 +171,35 @@ def main():
             if h is not None and (d.weekday(), h) in JANELA_REAL:
                 livre[(d.weekday(), h)] += 1
                 por_semana[(d - hoje).days // 7][1] += 1
+
+    return marcado, livre, por_semana, quem, falhas
+
+
+def calcula(semanas=4):
+    """Os números da ocupação, sem imprimir nem mandar nada.
+
+    ⚠️ Existe para o `resumo_semanal.py` reusar sem duplicar a inferência da
+    janela real de trabalho — que é a parte difícil e a que já errou duas
+    vezes. Duas cópias dela divergiriam, e a do resumo erraria calada.
+    """
+    hoje = date.today()
+    fim = hoje + timedelta(weeks=semanas)
+    return _apura(hoje, fim, semanas)
+
+
+def main():
+    semanas = 4
+    if "--semanas" in sys.argv:
+        semanas = int(sys.argv[sys.argv.index("--semanas") + 1])
+    seco = "--seco" in sys.argv
+
+    dados = _apura(date.today(), date.today() + timedelta(weeks=semanas),
+                   semanas)
+    if dados is None:
+        print("histórico insuficiente para inferir a janela de trabalho.")
+        print(json.dumps({"wakeAgent": False}))
+        return
+    marcado, livre, por_semana, quem, falhas = dados
 
     chaves = sorted(set(marcado) | set(livre))
     if not chaves:
@@ -262,9 +281,10 @@ def main():
     print(json.dumps({"wakeAgent": False}))
 
 
-try:
+if __name__ == "__main__":
+  try:
     main()
-except Exception as e:
+  except Exception as e:
     import traceback
     tb = traceback.format_exc()
     try:

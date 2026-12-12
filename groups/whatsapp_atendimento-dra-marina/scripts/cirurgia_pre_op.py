@@ -74,6 +74,16 @@ HORA_MIN, HORA_MAX = 8, 20
 STATUS_VALIDOS = {"AGENDADO", "CONFIRMADO_PACIENTE", "PRE_ATENDIMENTO"}
 PREFIXO_CIRURGIA = "CIRURGIA"
 
+# ⛔ QUAIS CIRURGIAS ESTÃO LIBERADAS A ENVIAR. É diferente de ter texto:
+# `textos_pre_op.POR_CIRURGIA` diz o que EXISTE, esta lista diz o que foi
+# AUTORIZADO. Mesma separação do pós-operatório, e pelo mesmo motivo —
+# desligar uma cirurgia não pode exigir apagar um texto já conferido.
+#
+# ⚠️ LASIK não está aqui porque não há pré-operatório de LASIK. Os PDFs da
+# Dra. Marina são "ORIENTAÇÕES - FACO" (catarata) e "ORIENTAÇÕES - PRK"; o
+# texto de LASIK que existe é o PÓS, de primeira noite.
+CIRURGIAS_HABILITADAS = {"CIRURGIA CATARATA", "CIRURGIA PRK"}
+
 
 def le_estado():
     try:
@@ -153,7 +163,15 @@ def main():
                 "telefone": ev.get("telefoneCelularPaciente") or ""}
         # ⛔ Sem template é RECUSA RUIDOSA, e vem antes da janela: a LASIK tem
         # de aparecer no relatório mesmo faltando 30 dias.
-        if not any(textos_pre_op.POR_CIRURGIA.get(n.upper()) for n in nomes):
+        # Sem texto OU não liberada: ninguém recebe, e o relatório distingue
+        # "falta escrever" de "falta liberar".
+        if not any(n.upper() in CIRURGIAS_HABILITADAS
+                   and textos_pre_op.POR_CIRURGIA.get(n.upper())
+                   for n in nomes):
+            item["motivo"] = ("não liberada"
+                              if any(textos_pre_op.POR_CIRURGIA.get(n.upper())
+                                     for n in nomes)
+                              else "sem texto")
             sem_texto.append(item)
             continue
         if faltam > D_MENOS:
@@ -207,8 +225,9 @@ def main():
     if enviar and (sem_texto or sem_tel):
         linhas = ["⚠️ Pré-operatório NÃO enviado:"]
         for c in sem_texto:
-            linhas.append("• %s — %s (sem texto cadastrado para esta cirurgia)"
-                          % (c["data"].strftime("%d/%m"), " + ".join(c["cirurgias"])))
+            linhas.append("• %s — %s (%s)"
+                          % (c["data"].strftime("%d/%m"),
+                             " + ".join(c["cirurgias"]), c.get("motivo", "?")))
         for c in sem_tel:
             linhas.append("• %s — %s (sem telefone no cadastro)"
                           % (c["data"].strftime("%d/%m"), " + ".join(c["cirurgias"])))
@@ -250,7 +269,8 @@ def main():
             continue
         nome = cad.get("nome") or ""
         alvo = next(n for n in c["cirurgias"]
-                    if textos_pre_op.POR_CIRURGIA.get(n.upper()))
+                    if n.upper() in CIRURGIAS_HABILITADAS
+                    and textos_pre_op.POR_CIRURGIA.get(n.upper()))
 
         if agendados:
             acumulado += timedelta(

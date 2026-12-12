@@ -42,6 +42,11 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import cnn
+# ⚠️ Importar aqui só é seguro porque os dois ganharam `if __name__ ==
+# "__main__"`. Sem a guarda, importar DISPARARIA o relatório deles e postaria
+# no grupo — a mesma pegadinha de validar o seeder com `import()`.
+import ocupacao
+import perguntas
 
 GRUPO = Path("/workspace/group")
 SLA = GRUPO / "atendimento_sla.jsonl"
@@ -255,6 +260,42 @@ def main():
                     d(a["enviadas_total"], b["enviadas_total"])))
         L.append("  " + " · ".join("%d %s" % (n, nome)
                                    for nome, n in a["enviadas"].most_common()))
+
+    # ⛔ A OCUPAÇÃO DA SEMANA QUE VEM, só ela. O relatório completo tem a
+    # curva de 6 semanas; aqui entra o número que o dono age em cima na
+    # segunda de manhã. Reusa `ocupacao.calcula` em vez de recalcular: a
+    # inferência da janela real de trabalho já errou duas vezes, e duas
+    # cópias dela divergiriam em silêncio.
+    try:
+        dados = ocupacao.calcula(semanas=2)
+        if dados:
+            _m, _l, por_sem, _q, falhas = dados
+            if not falhas and por_sem.get(0):
+                m, lv = por_sem[0]
+                if m + lv:
+                    L.append("")
+                    L.append("*Agenda da semana que vem*")
+                    L.append("• %d de %d horários ocupados (%.0f%%)"
+                             % (m, m + lv, 100.0 * m / (m + lv)))
+    except Exception as e:
+        # ⚠️ NÃO `pass`. O bloco é opcional — o resumo não cai por causa dele —
+        # mas sumir calado é como o telefone saiu vazio para duas pacientes:
+        # ninguém nota a ausência de algo que deveria estar ali.
+        L.append("")
+        L.append("⚠️ _não consegui ler a ocupação: %s_" % str(e)[:60])
+
+    # ⛔ TOP 3 DE TEMAS, não a lista toda: a lista completa está no
+    # `perguntas.py`. Aqui vale o que mudou de lugar no pódio.
+    try:
+        _pessoas, temas, _nc = perguntas.calcula(dias=7)
+        if temas:
+            L.append("")
+            L.append("*Mais falados na semana*")
+            for nome, jids in temas[:3]:
+                L.append("• %d  %s" % (len(jids), nome))
+    except Exception as e:
+        L.append("")
+        L.append("⚠️ _não consegui ler os temas: %s_" % str(e)[:60])
 
     # ⚠️ O aviso de retrato, igual ao `crm_origem.py`. Sem ele, a conversão
     # pode estar medindo o funil de ontem e sendo lida como o de hoje.
