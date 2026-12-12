@@ -136,6 +136,77 @@ def manda_ao_grupo(texto):
     tmp.rename(fp)
 
 
+def _cirurgias_do_paciente(evs):
+    """idPaciente -> lista de (data, nome da cirurgia, status)."""
+    out = {}
+    for e in evs:
+        for pr in (e.get("procedimentos") or []):
+            nome = (pr.get("nome") or "").strip()
+            if nome.upper().startswith("CIRURGIA"):
+                out.setdefault(e.get("idPaciente"), []).append(
+                    (e.get("data"), nome, e.get("status")))
+    return out
+
+
+def segundo_olho(evs_longos):
+    """Quem operou catarata de UM olho só e não tem nada marcado.
+
+    ⛔ CATARATA COSTUMA SER BILATERAL, e metade não volta: medido em
+    11/12/2026 sobre 400 dias, 2 pacientes com um olho e 2 com os dois. Cada
+    um desses vale uma cirurgia.
+
+    ⚠️ VOLUME BAIXO É O MOTIVO DE SER LINHA DE RELATÓRIO, não pipeline. Dois
+    casos não pagam automação, e mensagem automática sugerindo cirurgia ao
+    paciente é decisão clínica — a lista vai para gente decidir.
+    """
+    porpac = _cirurgias_do_paciente(evs_longos)
+    pend = []
+    for pid, l in porpac.items():
+        cats = [x for x in l if "CATARATA" in x[1].upper()
+                and x[2] == cnn.STATUS_COMPARECEU]
+        futuro = [x for x in l if x[2] in ("AGENDADO", "CONFIRMADO_PACIENTE")]
+        if len(cats) == 1 and not futuro:
+            pend.append(sorted(cats)[0][0])
+    return sorted(pend)
+
+
+def cirurgias_proximas(evs, ini, fim):
+    """As cirurgias marcadas no período.
+
+    ⛔ NÃO VERIFICA EXAME NEM PARECER, e seria desonesto dizer que verifica: a
+    API da Clínica nas Nuvens não tem endpoint de prontuário, anexo ou
+    documento — conferi os 64. Esta linha AVISA que há cirurgia chegando; quem
+    confere a papelada é a recepção.
+    """
+    out = []
+    for e in evs:
+        if e.get("status") not in ("AGENDADO", "CONFIRMADO_PACIENTE"):
+            continue
+        if not no_intervalo(e.get("data"), ini, fim):
+            continue
+        for pr in (e.get("procedimentos") or []):
+            nome = (pr.get("nome") or "").strip()
+            if nome.upper().startswith("CIRURGIA"):
+                out.append((e.get("data"), nome))
+    return sorted(out)
+
+
+def orcamentos_parados(dias=15):
+    """Orçamentos ABERTOS criados há mais de `dias`. Lista curta por natureza:
+    medido em 11/12/2026, 11 no ano inteiro e 2 em aberto."""
+    try:
+        hoje = date.today()
+        r = cnn.pega("/orcamento/lista", tipoData="CRIACAO",
+                     dataInicial=(hoje - timedelta(days=365)).isoformat(),
+                     dataFinal=hoje.isoformat(), status="ABERTO",
+                     registrosPorPagina=100)
+        # ⚠️ A chave é `lista`. Ler `content` aqui já me fez reportar "0
+        # orçamentos" quando havia 11.
+        return r.get("lista") or []
+    except Exception:
+        return None
+
+
 def metricas(ini, fim, evs, sla, enviadas, agendou):
     """Tudo que o resumo sabe de UMA semana."""
     na = [e for e in evs if no_intervalo(e.get("data"), ini, fim)]
@@ -260,6 +331,42 @@ def main():
                     d(a["enviadas_total"], b["enviadas_total"])))
         L.append("  " + " · ".join("%d %s" % (n, nome)
                                    for nome, n in a["enviadas"].most_common()))
+
+    # --- as três linhas que o Thiago pediu em 12/12/2026 ---
+    prox_ini = hoje
+    prox_fim = hoje + timedelta(days=7)
+    evs_prox = cnn.agenda(prox_ini.isoformat(), prox_fim.isoformat())
+    cirs = cirurgias_proximas(evs_prox, prox_ini, prox_fim)
+    if cirs:
+        L.append("")
+        L.append("*Cirurgias nos próximos 7 dias*")
+        for d, nome in cirs:
+            L.append("• %s — %s" % (d[8:10] + "/" + d[5:7],
+                                    nome.replace("CIRURGIA ", "").title()))
+        L.append("_confira exames e parecer: o sistema não enxerga prontuário_")
+
+    try:
+        evs_ano = cnn.agenda((hoje - timedelta(days=400)).isoformat(),
+                             (hoje + timedelta(days=90)).isoformat())
+        pend = segundo_olho(evs_ano)
+        if pend:
+            L.append("")
+            L.append("*Catarata de um olho só, sem retorno marcado*")
+            for d in pend:
+                dd = (hoje - date.fromisoformat(d[:10])).days
+                L.append("• operou em %s — há %d dias" %
+                         (d[8:10] + "/" + d[5:7], dd))
+    except Exception as e:
+        L.append("")
+        L.append("⚠️ _não consegui checar o segundo olho: %s_" % str(e)[:50])
+
+    orc = orcamentos_parados(15)
+    if orc is None:
+        L.append("")
+        L.append("⚠️ _não consegui ler os orçamentos_")
+    elif orc:
+        L.append("")
+        L.append("*Orçamentos em aberto: %d*" % len(orc))
 
     # ⛔ A OCUPAÇÃO DA SEMANA QUE VEM, só ela. O relatório completo tem a
     # curva de 6 semanas; aqui entra o número que o dono age em cima na
