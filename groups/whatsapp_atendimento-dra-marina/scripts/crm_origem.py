@@ -122,6 +122,24 @@ PRE_PREENCHIDAS = [
     ("Olá! Quero marcar minha consulta!",
      "Olá! Quero marcar ",
      "Google Ads (tráfego PAGO)"),
+    # ⛔ DUAS COLOCAÇÕES NOVAS, publicadas em 14/12/2026, cada uma com a SUA
+    # frase. É a primeira vez que a origem é separável por desenho e não por
+    # acaso: até aqui a CTA da Meta juntava Instagram orgânico, Instagram pago
+    # e Facebook num balde só, porque a frase era a mesma para todos.
+    #
+    # ⚠️ Vão aparecer com ZERO por alguns dias, e isso é o esperado — ninguém
+    # clicou ainda. Zero aqui não é defeito do classificador.
+    #
+    # ⚠️ As duas começam igual ("Olá! Gostaria de a..."), então os prefixos
+    # divergem no verbo: `agendar` contra `avaliar`. Prefixo curto demais
+    # mandaria uma para o balde da outra.
+    ("Olá! Gostaria de agendar uma avaliação para cirurgia refrativa com a "
+     "Dra. Marina",
+     "Olá! Gostaria de agendar uma avaliação para cirurgia refrativa",
+     "post: cirurgia refrativa (14/12)"),
+    ("Olá! Gostaria de avaliar as possibilidades de independência dos óculos.",
+     "Olá! Gostaria de avaliar as possibilidades de independência",
+     "post: independência dos óculos após os 40 (14/12)"),
 ]
 MAPA_PRE = {f: r for f, _, r in PRE_PREENCHIDAS}
 
@@ -407,4 +425,8 @@ def main():
     print()
 
 
-main()
+# ⚠️ Guarda de execução: sem ela, importar este módulo RODA o relatório. Caí
+# nisso em 14/12/2026 ao tentar conferir a classificação das frases novas — a
+# mesma pegadinha de validar o seeder com `import()`.
+if __name__ == "__main__":
+    main()

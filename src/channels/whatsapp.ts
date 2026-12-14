@@ -899,7 +899,7 @@ export class WhatsAppChannel implements Channel {
         const dono = this.opts.groupFolderOwner || folder;
         const veredito = avaliaContato(
           chatJid,
-          [],   // o histórico vem do conjunto em memória, não de reler o SLA
+          [], // o histórico vem do conjunto em memória, não de reler o SLA
           msg.key.id || '',
           this.carregaConhecidos(dono),
         );

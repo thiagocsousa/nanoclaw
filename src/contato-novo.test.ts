@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  avaliaContato,
-  chaveTelefone,
-  jaConversou,
-} from './contato-novo.js';
+import { avaliaContato, chaveTelefone, jaConversou } from './contato-novo.js';
 
 // ⛔ Números INVENTADOS. O repositório é PÚBLICO.
 const JID = '5500000000001@s.whatsapp.net';
