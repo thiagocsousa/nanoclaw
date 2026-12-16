@@ -107,6 +107,24 @@ describe('o gate mora no lugar certo do canal', () => {
     expect(gate, 'o gate precisa vir ANTES do turno').toBeLessThan(turno);
   });
 
+  /**
+   * ⛔ CAPTURA NÃO É TURNO, e confundir os dois quebrou a vigia em produção.
+   *
+   * Em 16/12/2026 o Thiago recebeu "Observação sem captura — nenhuma mensagem
+   * de paciente há 475 min" com pacientes escrevendo o tempo todo: eram todos
+   * contatos conhecidos, e o `continue` deste gate acontecia ANTES do
+   * `onMessage`, que é onde a vigia era alimentada.
+   *
+   * Falso alarme é pior que alarme nenhum: treina a pessoa a ignorar o
+   * verdadeiro. O sinal de captura tem de vir antes de qualquer trava.
+   */
+  it('sinaliza captura ANTES do gate', () => {
+    const sinal = LACO.indexOf('registraCaptura?.(');
+    const gate = LACO.indexOf('avaliaContato(');
+    expect(sinal, 'o sinal de captura sumiu do laço').toBeGreaterThan(-1);
+    expect(sinal, 'capturar vem antes de decidir').toBeLessThan(gate);
+  });
+
   it('contato conhecido não vira turno — o laço continua', () => {
     const i = LACO.indexOf('contato-novo: NÃO é novo');
     expect(i).toBeGreaterThan(-1);

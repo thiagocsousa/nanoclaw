@@ -1467,6 +1467,11 @@ async function main(): Promise<void> {
 
   const channelOpts = {
     podeEntregar: politicaDeEgresso,
+    // ⛔ Mesma regra do `onMessage` abaixo, chamada de um ponto que o gate de
+    // contato novo NÃO pula. Ver `registraCaptura` em `channels/whatsapp.ts`.
+    registraCaptura: (chatJid: string) => {
+      if (!chatJid.endsWith('@g.us')) vigia.ultimaCaptura = Date.now();
+    },
     onMessage: (chatJid: string, msg: NewMessage) => {
       // ⛔ A VIGIA DA CAPTURA. Ver `vigia-captura.ts`.
       //

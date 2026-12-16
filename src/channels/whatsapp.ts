@@ -134,6 +134,20 @@ export interface WhatsAppChannelOpts {
     tipo: 'texto' | 'imagem' | 'documento' | 'presenca';
   }) => boolean;
   /** Registra uma DM de paciente numa pasta de observação. Ver `dmObservacaoFolder`. */
+  /**
+   * ⛔ CAPTURA ACONTECEU, independente de virar turno.
+   *
+   * A vigia de `vigia-captura.ts` mede CAPTURA, não turnos — ela existe para
+   * detectar que a observação parou de observar. Até 16/12/2026 ela era
+   * alimentada só dentro de `onMessage`, e o comentário em `index.ts` dizia o
+   * porquê: "este é o ponto por onde TODA mensagem passa".
+   *
+   * O gate de contato novo quebrou esse invariante: contato conhecido faz
+   * `continue` antes do `onMessage`, e a vigia passou a acusar "475 min sem
+   * captura" com pacientes escrevendo o tempo todo. Falso alarme que, pior,
+   * treina a pessoa a ignorar o alarme de verdade.
+   */
+  registraCaptura?: (chatJid: string) => void;
   registraDmEmObservacao?: (
     chatJid: string,
     folder: string,
@@ -893,6 +907,11 @@ export class WhatsAppChannel implements Channel {
         // observação, e é o que alimenta a Lara. Sem resolver o LID, a
         // conversa chega com identidade que não casa com nenhuma pasta.
         const chatJid = await this.chatJidDeEntrada(msg);
+
+        // ⛔ A CAPTURA É SINALIZADA AQUI, ANTES de qualquer trava. Capturar
+        // e abrir turno são coisas diferentes: o gate abaixo suprime o turno,
+        // nunca a captura. Ver `registraCaptura` no tipo das opções.
+        this.opts.registraCaptura?.(chatJid);
 
         // ⛔ A LARA SÓ FALA COM CONTATO NOVO (Thiago, 12/12/2026). Ver
         // `src/contato-novo.ts` para o porquê e para a armadilha da ordem.
