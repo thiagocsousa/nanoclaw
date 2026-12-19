@@ -67,15 +67,16 @@ INTERVALO_MIN, INTERVALO_MAX = 60, 180
 ORIGIN = "send_pos_op"          # tem de estar em DM_ALLOWED_ORIGINS
 GROUP_FOLDER = "whatsapp_atendimento-dra-marina"
 
-# ⛔ SÓ O DIA DA CIRURGIA (Thiago, 11/12/2026: "buscar as cirurgias
-# finalizadas no dia"). Zero dias = finalizada hoje.
+# ⛔ O PRAZO É POR CIRURGIA, e mora em `textos_pos_op.ATRASO_POR_CIRURGIA`.
+# Catarata e LASIK saem no DIA (texto de primeira noite); o PRK sai em D+3,
+# quando a visão piora e o paciente se assusta (Thiago, 19/12/2026).
 #
-# ⚠️ O CUSTO DISSO É REAL E ESTÁ TRATADO: `FINALIZADO` é marcado quando a
-# secretária fecha o prontuário, e o que for fechado depois das 18:45 não
-# entra. Não mando no dia seguinte porque o texto fala em "esta primeira
-# noite" — chegaria errado. Em vez de silenciar, o script RELATA quem ficou
-# de fora por atraso, para alguém decidir à mão.
-JANELA_DIAS = 0
+# ⚠️ O prazo e o texto andam juntos. "Nesta noite" chegando no terceiro dia,
+# ou "já se passaram alguns dias" na primeira noite, é a mesma mentira.
+#
+# ⚠️ O CUSTO CONHECIDO: `FINALIZADO` é marcado quando a secretária fecha o
+# prontuário. Se o prazo da cirurgia passar sem o status estar lá, o envio
+# não acontece — e o script RELATA, uma vez só, em vez de silenciar.
 DIAS_TRAS = 7                    # alcance da consulta à agenda
 TETO_DIARIO = int(os.environ.get("POS_OP_TETO_DIARIO", "6"))
 # ⚠️ Noite, não dia: a mensagem é para ler depois de chegar em casa.
@@ -198,8 +199,21 @@ def main():
                               else "sem texto")
             sem_texto.append(item)
             continue
-        if desde > JANELA_DIAS:
-            # FINALIZADO marcado muito depois: não é mais "a noite da cirurgia".
+        alvo = textos_pos_op.atraso(
+            next((n for n in nomes
+                  if n.upper() in CIRURGIAS_HABILITADAS), ""))
+        if alvo is None:
+            alvo = 0
+        item["alvo"] = alvo
+        if desde < alvo:
+            # ⛔ AINDA NÃO É A HORA, e isto NÃO é problema — não entra em
+            # relatório nenhum. Sem este ramo, um PRK finalizado hoje
+            # apareceria três noites seguidas como "não enviado" antes mesmo
+            # de chegar o dia dele, que é exatamente a repetição que o Thiago
+            # viu em 16, 17 e 18/12.
+            continue
+        if desde > alvo:
+            # Passou da hora: relata UMA vez e marca, para não repetir.
             longe.append(item)
             continue
         if not item["telefone"]:
@@ -219,7 +233,7 @@ def main():
         return
 
     print("PÓS-OPERATÓRIO — %s" % ("ENVIO REAL" if enviar else "modo seco"))
-    print("  janela: at\u00e9 %d dia(s) depois da cirurgia" % JANELA_DIAS)
+    print("  prazo por cirurgia: %s" % textos_pos_op.ATRASO_POR_CIRURGIA)
     print("  já enviadas (estado): %d" % ja)
     print()
     print("  ENVIARIA AGORA (%d):" % len(candidatos))
@@ -229,7 +243,7 @@ def main():
     if not candidatos:
         print("    nenhuma")
     if longe:
-        print("  ⚠️  FINALIZADO com atraso, fora da janela (%d):" % len(longe))
+        print("  ⚠️  PASSOU DO PRAZO, não recebem (%d):" % len(longe))
         for c in longe:
             print("    %s  há %2d dia(s)  %s" % (c["data"], c["desde"],
                                                  " + ".join(c["cirurgias"])))
@@ -247,8 +261,28 @@ def main():
 
     # ⛔ Avisa a clínica de quem NÃO vai receber. É o caso em que alguém
     # precisa agir à mão, e silêncio aqui vira paciente sem orientação.
-    if enviar and (sem_texto or sem_tel):
-        linhas = ["⚠️ Pós-operatório NÃO enviado:"]
+    # ⛔ MARCA QUEM PERDEU A HORA. Sem isto o mesmo aviso sai toda noite,
+    # para sempre: foi o que aconteceu com a catarata de 16/12, repetida em
+    # 16, 17 e 18. Alarme que repete vira alarme ignorado — o mesmo caminho
+    # do `sla_monitor`, 752 avisos e 3 respostas.
+    if enviar:
+        for c in longe + sem_texto + sem_tel:
+            estado[c["id"]] = {
+                "data": c["data"].isoformat(),
+                "cirurgia": " + ".join(c["cirurgias"]),
+                "nao_enviado": c.get("motivo", "fora do prazo"),
+                "em": agora.isoformat(timespec="seconds"),
+            }
+        if longe or sem_texto or sem_tel:
+            grava_estado(estado)
+
+    if enviar and (sem_texto or sem_tel or longe):
+        linhas = ["⚠️ Pós-operatório NÃO enviado (aviso único):"]
+        for c in longe:
+            linhas.append("• %s — %s (prazo D+%d já passou, há %d dias)"
+                          % (c["data"].strftime("%d/%m"),
+                             " + ".join(c["cirurgias"]),
+                             c.get("alvo", 0), c["desde"]))
         for c in sem_texto:
             linhas.append("• %s — %s (%s)"
                           % (c["data"].strftime("%d/%m"),

@@ -23,14 +23,16 @@ const corpo = (fonte: string) =>
 describe('texto pré-operatório', () => {
   // ⛔ LASIK: o documento refrativo dela é "Técnica PRK". Mandar PRK para
   // paciente de LASIK seria pior que não mandar nada, e HÁ LASIK na agenda.
-  it('não existe template para LASIK', () => {
+  it('as três cirurgias têm texto próprio', () => {
     const mapa = TEXTOS.slice(
       TEXTOS.indexOf('POR_CIRURGIA = {'),
       TEXTOS.indexOf('def texto('),
     );
-    expect(mapa).toContain('CIRURGIA CATARATA');
-    expect(mapa).toContain('CIRURGIA PRK');
-    expect(mapa).not.toContain('LASIK');
+    // ✅ Desde 19/12/2026 os três têm pré-operatório. Antes a LASIK não
+    // tinha e este teste cobrava a ausência.
+    for (const c of ['CIRURGIA CATARATA', 'CIRURGIA PRK', 'CIRURGIA LASIK']) {
+      expect(mapa, c).toContain(c);
+    }
   });
 
   // Pedido do Thiago em 11/12/2026: só instrução clínica.
@@ -60,9 +62,19 @@ describe('texto pré-operatório', () => {
   // ⛔ A agenda tem hora, mas o documento dela diz que o hospital confirma o
   // horário de chegada um dia antes. Horário que o hospital contradiz faz o
   // paciente perder a cirurgia.
-  it('a mensagem leva a data, nunca o horário', () => {
-    expect(TEXTOS).toContain('{data_cirurgia}');
+  // ⛔ A regra que importa é NUNCA O HORÁRIO: a agenda tem hora, mas quem
+  // confirma a chegada é o hospital, um dia antes. Horário que o hospital
+  // depois contradiz faz o paciente perder a cirurgia.
+  //
+  // ⚠️ A DATA deixou de ser usada em 19/12/2026: os três textos novos dizem
+  // "Amanhã", porque passaram a sair na véspera. A primeira versão deste
+  // teste exigia `{data_cirurgia}` e falhou na troca — corretamente, porque
+  // a mudança merecia ser notada.
+  it('a mensagem nunca leva o horário', () => {
     expect(corpo(SCRIPT)).not.toContain('horaInicio');
+    for (const t of ['CIRURGIA CATARATA', 'CIRURGIA PRK', 'CIRURGIA LASIK']) {
+      expect(TEXTOS, t).toContain(t);
+    }
   });
 });
 

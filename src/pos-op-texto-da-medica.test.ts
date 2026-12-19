@@ -19,18 +19,39 @@ const corpo = (f: string) =>
     .split('\n')
     .filter((l) => !l.trim().startsWith('#'))
     .join('\n');
-const MAPA = TEXTOS.slice(
-  TEXTOS.indexOf('POR_CIRURGIA = {'),
-  TEXTOS.indexOf('def texto('),
-);
+// ⚠️ Fatia só o mapa, e ancora em `\nPOR_CIRURGIA` com a quebra de linha.
+// Duas armadilhas já me pegaram aqui: ir até `def texto(` engolia o
+// `ATRASO_POR_CIRURGIA`, e âncora sem quebra de linha casa DENTRO de
+// `ATRASO_POR_CIRURGIA = {`, que contém `POR_CIRURGIA = {` como substring e
+// aparece antes no arquivo. O teste passava a ler os prazos (0, 0, 3) como
+// se fossem nomes de texto.
+const INI_MAPA = TEXTOS.indexOf('\nPOR_CIRURGIA = {') + 1;
+const MAPA = TEXTOS.slice(INI_MAPA, TEXTOS.indexOf('}', INI_MAPA));
 
 describe('texto pós-operatório', () => {
   // ⛔ PRK continua sem texto: dói nos primeiros dias e cicatriza epitélio —
   // nem o da catarata nem o do LASIK servem. 4 das 12 cirurgias do último ano.
-  it('cada cirurgia tem o SEU texto, e o PRK não tem nenhum', () => {
-    expect(MAPA).toContain('CIRURGIA CATARATA');
-    expect(MAPA).toContain('CIRURGIA LASIK');
-    expect(MAPA).not.toContain('CIRURGIA PRK');
+  // ✅ Os três têm texto desde 19/12/2026. Antes o PRK não tinha e este
+  // teste cobrava a ausência; agora cobra que cada um tenha o SEU.
+  it('as três cirurgias têm texto próprio', () => {
+    for (const c of ['CIRURGIA CATARATA', 'CIRURGIA LASIK', 'CIRURGIA PRK']) {
+      expect(MAPA, c).toContain(c);
+    }
+  });
+
+  // ⛔ O prazo e o texto andam juntos: "nesta noite" chegando no terceiro
+  // dia, ou "já se passaram alguns dias" na primeira noite, é a mesma
+  // mentira. Toda cirurgia com texto precisa de prazo declarado.
+  it('toda cirurgia com texto tem prazo declarado', () => {
+    const prazos = TEXTOS.slice(
+      TEXTOS.indexOf('ATRASO_POR_CIRURGIA = {'),
+      TEXTOS.indexOf('}', TEXTOS.indexOf('ATRASO_POR_CIRURGIA = {')),
+    );
+    for (const c of ['CIRURGIA CATARATA', 'CIRURGIA LASIK', 'CIRURGIA PRK']) {
+      expect(prazos, `${c} sem prazo`).toContain(c);
+    }
+    // O PRK é o único que NÃO sai no dia: a visão piora do 3º ao 5º.
+    expect(prazos).toMatch(/"CIRURGIA PRK":\s*3/);
   });
 
   // ⛔ O desenho é um texto POR CIRURGIA (Thiago, 11/12/2026). Dois

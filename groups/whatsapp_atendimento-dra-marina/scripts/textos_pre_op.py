@@ -29,10 +29,10 @@ confirma o horário exato de chegada um dia antes. Mandar um horário que o
 hospital depois contradiz é o tipo de erro que faz o paciente perder a
 cirurgia. A mensagem leva a DATA, que a agenda sabe.
 
-⛔ LASIK NÃO TEM TEXTO. O documento refrativo dela é "Técnica PRK", e PRK e
-LASIK são procedimentos diferentes. Há LASIK na agenda; `texto()` devolve
-None e o coletor RECLAMA, em vez de mandar orientação de PRK para quem vai
-fazer outra coisa.
+✅ OS TRÊS TÊM TEXTO desde 19/12/2026: catarata, PRK e LASIK. Até então a
+LASIK não tinha, e o coletor recusava — corretamente — em vez de mandar o
+texto do PRK. A recusa segue de pé para qualquer cirurgia nova que apareça
+na agenda sem texto próprio.
 """
 import os
 
@@ -124,42 +124,103 @@ CATARATA = (
     "Qualquer dúvida, conte conosco!"
 )
 
-# Ordem, títulos e frases idênticos ao PDF "ORIENTAÇÕES - PRK".
+# ⛔ TEXTO NOVO, 19/12/2026, SUBSTITUINDO a transcrição do PDF
+# "ORIENTAÇÕES - PRK". Mensagem de VÉSPERA, como as outras duas.
+#
+# ⚠️ ELE DIZ O QUE O TEXTO DO LASIK NÃO PODE DIZER, e é por isso que os dois
+# existem separados: "você pode perceber uma melhora da visão logo após a
+# cirurgia e voltar a enxergar um pouco mais embaçado entre o terceiro e o
+# quinto dia". No LASIK a melhora é no dia seguinte e não regride; no PRK a
+# córnea ainda cicatriza. Um paciente de PRK que recebesse o texto do LASIK
+# acharia que algo deu errado justamente no dia em que a piora é esperada.
+#
+# Também é o único que explica a LENTE DE CONTATO TERAPÊUTICA — dormir com
+# ela e não tentar tirar em casa. Instrução que não existe nos outros dois.
 PRK = (
-    "Olá, *{primeiro_nome}*!\n\n"
-    "Seguem suas *orientações pré-operatórias para Cirurgia Refrativa*.\n\n"
-    "*Cirurgia Refrativa*: Técnica PRK\n"
-    "*Data da cirurgia*: {data_cirurgia}\n\n"
-    "É importante segui-las para garantir uma experiência segura e eficaz.\n\n"
-    "• *Jejum*: Alimentação normal. Dê preferência a alimentos leves antes da "
-    "cirurgia.\n"
-    "• *Cuidados com a Higiene*: Lave o rosto e olhos antes de ir para o "
-    "local da cirurgia, evitando maquiagens, cremes e perfumes.\n"
-    "• *Acompanhante*: É obrigatório trazer um acompanhante no dia da "
-    "cirurgia, pois você não estará apto(a) a dirigir ou se deslocar "
-    "sozinho(a) após o procedimento. O mesmo deverá estar munido de seu "
-    "documento de identificação com foto.\n"
-    "• *Vestuário*: Use roupas confortáveis e fáceis de trocar. Evite "
-    "acessórios (relógios, brincos...), pois será necessário retirá-los antes "
-    "da cirurgia.\n"
-    "• *Esclarecimentos*: Se tiver dúvidas ou preocupações, entre em contato "
-    "conosco para orientações antes da cirurgia.\n"
-    "• *Levar seus exames.*\n\n"
-    "*Lembre-se*: Sua preparação e cuidado no pré-operatório são fundamentais "
-    "para o sucesso da cirurgia. Estamos aqui para apoiá-lo(a) em cada passo "
-    "deste processo."
+    "Oi, *{primeiro_nome}*! Tudo bem?\n\n"
+    "Amanhã é o dia da sua cirurgia refrativa! A Dra. Marina pediu que a "
+    "gente te lembrasse de alguns cuidados.\n\n"
+    "🕐 Chegue ao hospital no horário combinado.\n\n"
+    "👕 Vá com roupas confortáveis, sem maquiagem, cremes no rosto ou "
+    "perfume.\n\n"
+    "👥 Lembre-se de ir com um acompanhante.\n\n"
+    "💊 Siga as orientações que recebeu sobre alimentação e medicações.\n\n"
+    "*Depois da cirurgia:*\n\n"
+    "👁️ Nos primeiros dias, você pode sentir ardência, lacrimejamento, "
+    "sensação de areia nos olhos e sensibilidade à luz.\n\n"
+    "🛏️ Procure descansar, principalmente nos primeiros dias, e fique em "
+    "ambientes onde a claridade não te incomode.\n\n"
+    "💧 Use os colírios nos horários da receita. Se dois estiverem previstos "
+    "para o mesmo horário, espere *5 minutos* entre eles.\n\n"
+    "A Dra. Marina vai colocar uma lente de contato para proteger a "
+    "superfície dos seus olhos enquanto ela cicatriza. Você vai dormir com "
+    "essa lente e *não deve tentar retirá-la em casa*. A retirada será feita "
+    "no consultório.\n\n"
+    "🚫 Evite coçar ou esfregar os olhos.\n\n"
+    "🕶️ Use óculos de sol com proteção UV quando sair de casa durante o dia, "
+    "mesmo que esteja nublado. Dentro de casa, só precisa usar se a "
+    "claridade estiver incomodando. À noite, não é necessário.\n\n"
+    "🏋️ Evite esforços físicos intensos nos primeiros dias.\n\n"
+    "Uma coisa importante sobre o PRK: você pode perceber uma melhora da "
+    "visão logo após a cirurgia e voltar a enxergar um pouco mais embaçado "
+    "entre o terceiro e o quinto dia. Isso pode acontecer porque a "
+    "superfície da córnea ainda está cicatrizando.\n\n"
+    "A recuperação visual é gradual, e a Dra. Marina vai acompanhar essa "
+    "evolução nas consultas.\n\n"
+    "Se tiver alguma dúvida antes da cirurgia, pode falar com a gente.\n\n"
+    "Até amanhã!"
+)
+
+# ⛔ LASIK, entregue pelo Thiago em 19/12/2026. É o terceiro e último
+# pré-operatório: catarata, PRK e LASIK agora têm texto.
+#
+# ⚠️ ELE DIZ "CIRURGIA REFRATIVA", que cobre PRK e LASIK — mas o conteúdo é
+# de LASIK e só. "É bem possível que você já perceba uma melhora importante
+# da visão no dia seguinte" é verdade no LASIK e NÃO é no PRK, onde a visão
+# leva dias a semanas e dói. Mandar este texto a quem vai fazer PRK criaria
+# uma expectativa que o pós-operatório desmente. Por isso ele entra só sob
+# a chave da LASIK, e o PRK segue com o dele.
+#
+# Mensagem de VÉSPERA, como a da catarata: abre com "Amanhã é o dia".
+LASIK = (
+    "Oi, *{primeiro_nome}*! Tudo bem?\n\n"
+    "Amanhã é o dia da sua cirurgia refrativa! A Dra. Marina pediu que a "
+    "gente te lembrasse de alguns cuidados.\n\n"
+    "🕐 Chegue ao hospital no horário combinado.\n\n"
+    "👕 Vá com roupas confortáveis, sem maquiagem, cremes no rosto ou "
+    "perfume.\n\n"
+    "👥 Lembre-se de ir com um acompanhante.\n\n"
+    "💊 Siga as orientações que recebeu sobre alimentação e medicações.\n\n"
+    "*Depois da cirurgia:*\n\n"
+    "👁️ Nas primeiras horas, você pode sentir um pouco de ardência, "
+    "lacrimejamento, sensação de areia nos olhos e sensibilidade à luz.\n\n"
+    "🛏️ Quando chegar em casa, procure descansar em um ambiente com pouca "
+    "luz. Se conseguir tirar um cochilo, melhor ainda.\n\n"
+    "💧 Use os colírios nos horários da receita. Se dois estiverem previstos "
+    "para o mesmo horário, espere *5 minutos* entre eles.\n\n"
+    "🚫 Evite coçar ou esfregar os olhos.\n\n"
+    "🕶️ Use óculos de sol quando sair de casa durante o dia. Dentro de casa, "
+    "só precisa usar se a claridade estiver incomodando. À noite, não é "
+    "necessário.\n\n"
+    "🏋️ Evite esforços físicos intensos nos primeiros dias.\n\n"
+    "É bem possível que você já perceba uma melhora importante da visão no "
+    "dia seguinte, mas ela ainda pode oscilar um pouco durante a "
+    "recuperação.\n\n"
+    "Se tiver alguma dúvida antes da cirurgia, pode falar com a gente.\n\n"
+    "Até amanhã!"
 )
 
 # ⛔ Textos que já dizem como falar com a clínica. Recebem a assinatura
 # padrão, mas NÃO a linha de contato — anexá-la daria duas frases seguidas
 # dizendo a mesma coisa.
-SEM_CONTATO = {"CIRURGIA CATARATA"}
+SEM_CONTATO = {"CIRURGIA CATARATA", "CIRURGIA LASIK", "CIRURGIA PRK"}
 
 # procedimento (como vem da CNN) -> template
 # ⛔ "CIRURGIA LASIK" NÃO ESTÁ AQUI de propósito. Ver o aviso no topo.
 POR_CIRURGIA = {
     "CIRURGIA CATARATA": CATARATA,
     "CIRURGIA PRK": PRK,
+    "CIRURGIA LASIK": LASIK,
 }
 
 

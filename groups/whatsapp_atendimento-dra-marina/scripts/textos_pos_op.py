@@ -5,8 +5,8 @@ entrega hoje (entregue pelo Thiago em 11/12/2026). As frases estão literais e
 na ordem do documento; o que fiz foi formatar para WhatsApp. NENHUM MODELO
 GERA TEXTO AQUI.
 
-⛔ FALTA O PRK, e esta é a limitação que resta. Catarata e LASIK têm texto;
-PRK não, e NÃO é adaptável a partir dos outros: ele dói nos primeiros dias, cicatriza epitélio e costuma usar
+✅ OS TRÊS TÊM TEXTO, e cada um com o SEU prazo — ver `ATRASO_POR_CIRURGIA`.
+O PRK não era adaptável a partir dos outros: ele dói nos primeiros dias, cicatriza epitélio e costuma usar
 lente de contato terapêutica. Mandar o texto parecido seria pior que não
 mandar nada, então `texto()` devolve None e o coletor reclama.
 
@@ -61,55 +61,38 @@ def _contato():
             % telefone_medica())
 
 
-# Ordem, títulos e frases idênticos ao PDF "pós catarata".
+# ⛔ TEXTO NOVO, entregue pelo Thiago em 19/12/2026, SUBSTITUINDO a
+# transcrição do PDF "pós catarata" que estava aqui.
+#
+# Muda de gênero, não só de palavras: era o GUIA COMPLETO de recuperação
+# (2.228 caracteres, restrições de 5, 7, 15 e 30 dias) e virou um recado de
+# PRIMEIRA NOITE, igual ao do LASIK. Faz sentido para a hora em que sai —
+# 18:45 do dia da cirurgia, para quem acabou de operar e vai ler no celular
+# com um olho incomodado.
+#
+# ⚠️ O QUE SE PERDE, e vale saber: as restrições longas (piscina 30 dias,
+# maquiagem 15, esforço 7) não estão mais em lugar nenhum do automático. Se
+# a clínica não as entrega em mãos, ninguém mais as recebe.
+#
+# ⚠️ O telefone vem como slot. O texto entregue trazia o número escrito —
+# no repositório, que é PÚBLICO, ele não pode existir, nem em comentário.
+# (Escrevi o número aqui na primeira versão e o teste pegou.)
 CATARATA = (
-    "Olá, *{primeiro_nome}*!\n\n"
-    "Seguem suas *orientações pós-operatórias — cirurgia de catarata*.\n\n"
-    "Para garantir uma recuperação bem-sucedida e o melhor resultado possível "
-    "após sua cirurgia de catarata, é importante seguir estas orientações "
-    "cuidadosamente:\n\n"
-    "🗓 *1. Primeiros dias após a cirurgia*\n"
-    "• *Visão*: É normal a visão ficar embaçada nas primeiras horas ou dias. "
-    "A melhora costuma ser gradual.\n"
-    "• *Sensação ocular*: Você pode sentir um leve desconforto, "
-    "lacrimejamento, ardência ou sensação de areia. Esses sintomas geralmente "
-    "melhoram com o uso dos colírios.\n\n"
-    "💧 *2. Uso dos colírios*\n"
-    "• Use os colírios exatamente como orientado.\n"
-    "• Lave bem as mãos antes da aplicação.\n"
-    "• Aguarde *5 minutos entre um colírio e outro*.\n\n"
-    "🚫 *3. O que evitar nos primeiros dias*\n"
-    "• Coçar ou apertar os olhos.\n"
-    "• Dormir do lado operado (nos primeiros 5 dias).\n"
-    "• Esforço físico, carregar peso ou se abaixar bruscamente (por cerca de "
-    "7 dias).\n"
-    "• Exposição a ambientes com poeira, vento forte ou fumaça.\n"
-    "• Maquiagens e cremes na região dos olhos (evitar por 15 dias).\n"
-    "• Piscinas e praia por pelo menos *30 dias*.\n"
-    "• Dirigir até liberação médica.\n\n"
-    "😎 *4. Cuidados com a higiene*\n"
-    "• Pode lavar o rosto e tomar banho normalmente, evitando que entre água "
-    "ou sabão diretamente nos olhos.\n"
-    "• Evite lavar o cabelo nos primeiros 2 dias — se necessário, peça ajuda "
-    "ou lave inclinando a cabeça para trás.\n\n"
-    "📞 *5. Fique atento aos sinais de alerta*\n"
-    "Entre em contato com a equipe médica caso apresente:\n"
-    "• Dor intensa ou piorando progressivamente.\n"
-    "• Vermelhidão persistente.\n"
-    "• Queda súbita da visão.\n"
-    "• Secreção amarelada ou purulenta.\n\n"
-    "📅 *6. Retorno ao consultório*\n"
-    "• As consultas de acompanhamento são fundamentais para avaliar sua "
-    "recuperação e ajustar o uso dos colírios. Não deixe de comparecer.\n\n"
-    "✅ *Dicas finais*\n"
-    "• Use óculos escuros nos primeiros dias para conforto e proteção.\n"
-    "• A visão costuma estabilizar ao longo das primeiras semanas.\n"
-    "• A depender da lente implantada, pode ser necessário o uso de óculos "
-    "para perto ou longe após a cirurgia — isso será avaliado nas consultas.\n\n"
-    "*Conte conosco nesse momento!* Nossa equipe está à disposição para "
-    "qualquer dúvida."
+    "Oi, *{primeiro_nome}*!\n\n"
+    "Esperamos que você esteja descansando bem depois da cirurgia.\n\n"
+    "É comum que a visão ainda esteja um pouco embaçada nesses primeiros "
+    "dias.\n\n"
+    "💧 Lembre-se de usar o colírio nos horários da receita.\n\n"
+    "🛏️ Nesta noite, evite dormir sobre o lado do olho operado.\n\n"
+    "⚠️ Caso sinta *dor forte* ou perceba uma *piora importante da visão*, "
+    "mande uma mensagem imediatamente para a Dra. Marina: "
+    "*{telefone_medica}*.\n\n"
+    "📅 Ela te espera para o retorno no dia e no horário combinados.\n\n"
+    "Desejamos uma noite tranquila! Vamos continuar acompanhando de perto "
+    "sua recuperação.\n\n"
+    "Sempre que precisar, conte conosco!\n\n"
+    "Com carinho,"
 )
-
 
 # Texto entregue pelo Thiago em 11/12/2026 como o pós-operatório do LASIK.
 #
@@ -145,12 +128,65 @@ LASIK = (
     "Descanse bem. ❤️"
 )
 
-# ⛔ "CIRURGIA PRK" CONTINUA DE FORA. É o último buraco: 4 das 12 cirurgias do
-# último ano. PRK dói nos primeiros dias e cicatriza epitélio — nem o texto da
-# catarata nem o do LASIK servem.
+# ⛔ PRK, entregue pelo Thiago em 19/12/2026, e com um prazo PRÓPRIO: D+3,
+# não a noite da cirurgia.
+#
+# Faz sentido clínico e é por isso que o prazo virou por cirurgia: no PRK a
+# visão piora entre o terceiro e o quinto dia, quando a córnea ainda
+# cicatriza. Uma mensagem na primeira noite chegaria antes do momento que
+# assusta; no terceiro dia ela chega junto.
+#
+# ⚠️ Ele é o único que fala da LENTE TERAPÊUTICA — "não tente retirar". Nos
+# outros dois essa instrução não existe porque a lente não existe.
+PRK = (
+    "Oi, *{primeiro_nome}*!\n\n"
+    "Já se passaram alguns dias desde a sua cirurgia, e a Dra. Marina pediu "
+    "que a gente te lembrasse de alguns cuidados.\n\n"
+    "Nessa fase, o desconforto costuma diminuir, mas a visão ainda pode "
+    "estar embaçada ou oscilar ao longo do dia. A recuperação visual do PRK "
+    "acontece de forma gradual.\n\n"
+    "💧 Continue usando os colírios nos horários da receita.\n\n"
+    "🕶️ Use óculos de sol ao sair de casa durante o dia.\n\n"
+    "🚫 Evite esfregar os olhos e *não tente retirar a lente de contato "
+    "terapêutica*.\n\n"
+    "Esperamos que esses próximos dias sejam mais confortáveis. Vamos "
+    "continuar acompanhando sua recuperação.\n\n"
+    "Conte com a gente durante essa etapa!\n\n"
+    "Com carinho,"
+)
+
+# ⛔ QUANTOS DIAS DEPOIS DA CIRURGIA cada texto sai. Não é configuração solta:
+# é clínica. Catarata e LASIK falam da PRIMEIRA NOITE e saem no dia; o PRK
+# fala de "já se passaram alguns dias" e sai em D+3, quando a visão piora e
+# o paciente se assusta.
+#
+# ⚠️ O prazo e o texto andam juntos. Mudar um sem o outro faz a mensagem
+# mentir — "nesta noite" chegando no terceiro dia, ou "já se passaram alguns
+# dias" chegando na primeira noite.
+ATRASO_POR_CIRURGIA = {
+    "CIRURGIA CATARATA": 0,
+    "CIRURGIA LASIK": 0,
+    "CIRURGIA PRK": 3,
+}
+
+
+# ⛔ Textos que já dizem como falar com a clínica. Não recebem a linha de
+# contato — no PRK ela caía ENTRE o "Com carinho," e a assinatura, o que
+# lê torto e ainda repete o que o texto acabou de dizer.
+SEM_CONTATO = {"CIRURGIA PRK"}
+
+
+def atraso(cirurgia):
+    """Dias após a cirurgia em que o texto dela deve sair, ou None."""
+    return ATRASO_POR_CIRURGIA.get((cirurgia or "").strip().upper())
+
+
+# ✅ OS TRÊS TÊM TEXTO desde 19/12/2026. A recusa por falta de texto segue de
+# pé para qualquer cirurgia nova que apareça na agenda.
 POR_CIRURGIA = {
     "CIRURGIA CATARATA": CATARATA,
     "CIRURGIA LASIK": LASIK,
+    "CIRURGIA PRK": PRK,
 }
 
 
@@ -166,7 +202,9 @@ def texto(cirurgia, nome_completo):
     # ⚠️ O telefone é slot em uns textos e vem do rodapé em outros. Passar
     # sempre, e só anexar `_contato()` a quem NÃO o traz no corpo, evita o
     # paciente ler o mesmo número duas vezes.
+    chave = (cirurgia or "").strip().upper()
     corpo = t.format(primeiro_nome=primeiro_nome(nome_completo),
                      telefone_medica=telefone_medica())
-    rodape = "" if "{telefone_medica}" in t else _contato()
+    tem_no_corpo = "{telefone_medica}" in t or chave in SEM_CONTATO
+    rodape = "" if tem_no_corpo else _contato()
     return corpo + rodape + "\n\n" + assinatura()
