@@ -116,7 +116,7 @@ LASIK = (
     "Esperamos que você esteja conseguindo descansar um pouco depois da "
     "cirurgia.\n\n"
     "A Dra. Marina pediu que a gente te lembrasse de alguns cuidados.\n\n"
-    "👁 É comum sentir ardência, lacrimejar e enxergar um pouco embaçado nas "
+    "👁️ É comum sentir ardência, lacrimejar e enxergar um pouco embaçado nas "
     "primeiras horas.\n\n"
     "💧 Use os colírios nos horários da receita. Se dois estiverem previstos "
     "para o mesmo horário, espere *5 minutos* entre eles.\n\n"
