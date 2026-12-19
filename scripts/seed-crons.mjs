@@ -295,9 +295,11 @@ Siga a seção "Lembrete de consulta" do seu CLAUDE.md: poste o resumo NO GRUPO.
   {
     // Orientação PÓS-operatória, na noite da cirurgia.
     //
-    // ⛔ 18:45, horário definido pelo Thiago em 11/12/2026, e UMA passada só.
+    // ⛔ 19:30, e UMA passada só. Começou em 18:45 (11/12/2026) e passou a
+    // 19:30 em 19/12, para bater com o pré-operatório: "todas as mensagens
+    // são às 19:30, seja do dia anterior, no dia da cirurgia ou D+3".
     // O custo é conhecido: `FINALIZADO` é marcado quando a secretária fecha o
-    // prontuário, e cirurgia fechada depois das 18:45 não entra. O script NÃO
+    // prontuário, e cirurgia fechada depois das 19:30 não entra. O script NÃO
     // manda no dia seguinte — o texto fala em "esta primeira noite" e
     // chegaria errado — mas RELATA quem ficou de fora, para alguém decidir à
     // mão. Se o atraso virar rotina, a resposta é uma segunda passada mais
@@ -313,7 +315,10 @@ Siga a seção "Lembrete de consulta" do seu CLAUDE.md: poste o resumo NO GRUPO.
     id: 'marina-pos-op-noite',
     group_folder: 'whatsapp_atendimento-dra-marina',
     chat_jid: '120363287717747603@g.us',   // grupo Atendimento Dra Marina
-    schedule_value: '45 18 * * *',          // 18:45 (America/Fortaleza)
+    // ⛔ 19:30, igual ao pré-operatório (Thiago, 19/12/2026): "todas as
+    // mensagens são às 19:30, seja do dia anterior, no dia da cirurgia ou
+    // D+3". Um horário só para tudo que fala de cirurgia.
+    schedule_value: '30 19 * * *',          // 19:30 (America/Fortaleza)
     context_mode: 'isolated',
     script: 'python3 /workspace/group/scripts/cirurgia_pos_op.py --enviar',
     prompt: `\

@@ -67,7 +67,7 @@ def _contato():
 # Muda de gênero, não só de palavras: era o GUIA COMPLETO de recuperação
 # (2.228 caracteres, restrições de 5, 7, 15 e 30 dias) e virou um recado de
 # PRIMEIRA NOITE, igual ao do LASIK. Faz sentido para a hora em que sai —
-# 18:45 do dia da cirurgia, para quem acabou de operar e vai ler no celular
+# 19:30 do dia da cirurgia, para quem acabou de operar e vai ler no celular
 # com um olho incomodado.
 #
 # ⚠️ O QUE SE PERDE, e vale saber: as restrições longas (piscina 30 dias,
@@ -115,8 +115,7 @@ LASIK = (
     "Oi, *{primeiro_nome}*.\n\n"
     "Esperamos que você esteja conseguindo descansar um pouco depois da "
     "cirurgia.\n\n"
-    "A Dra. Marina pediu que a gente te lembrasse de alguns cuidados para "
-    "esta primeira noite.\n\n"
+    "A Dra. Marina pediu que a gente te lembrasse de alguns cuidados.\n\n"
     "👁 É comum sentir ardência, lacrimejar e enxergar um pouco embaçado nas "
     "primeiras horas.\n\n"
     "💧 Use os colírios nos horários da receita. Se dois estiverem previstos "
@@ -125,7 +124,7 @@ LASIK = (
     "⚠️ Se sentir *dor forte* ou perceber que a *visão piorou*, mande uma "
     "mensagem direto para ela: *{telefone_medica}*.\n\n"
     "📅 Ela te espera para o retorno no dia e no horário combinados.\n\n"
-    "Descanse bem. ❤️"
+    "Com carinho,"
 )
 
 # ⛔ PRK, entregue pelo Thiago em 19/12/2026, e com um prazo PRÓPRIO: D+3,
@@ -152,6 +151,8 @@ PRK = (
     "Esperamos que esses próximos dias sejam mais confortáveis. Vamos "
     "continuar acompanhando sua recuperação.\n\n"
     "Conte com a gente durante essa etapa!\n\n"
+    "Qualquer dúvida, o WhatsApp da Dra. Marina Costa é "
+    "*{telefone_medica}*.\n\n"
     "Com carinho,"
 )
 
@@ -173,7 +174,11 @@ ATRASO_POR_CIRURGIA = {
 # ⛔ Textos que já dizem como falar com a clínica. Não recebem a linha de
 # contato — no PRK ela caía ENTRE o "Com carinho," e a assinatura, o que
 # lê torto e ainda repete o que o texto acabou de dizer.
-SEM_CONTATO = {"CIRURGIA PRK"}
+# ⛔ Vazio desde 19/12/2026: os três textos trazem o telefone no corpo. O PRK
+# estava aqui porque não tinha número — e o Thiago mandou incluir, com razão:
+# é justamente o paciente que no D+3 está enxergando pior e mais propenso a
+# se assustar que ficaria sem como chamar.
+SEM_CONTATO = set()
 
 
 def atraso(cirurgia):
