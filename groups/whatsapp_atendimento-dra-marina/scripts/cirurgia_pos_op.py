@@ -94,10 +94,15 @@ PREFIXO_CIRURGIA = "CIRURGIA"
 # AUTORIZADO. A catarata tem texto conferido e NÃO está aqui: em 11/12/2026 o
 # Thiago liberou só o LASIK, para começar por um procedimento de cada vez.
 #
-# Separar as duas coisas importa porque a alternativa seria apagar o texto da
-# catarata para "desligar" o envio — e aí a liberação futura dependeria de
-# alguém reescrever um texto que já estava pronto e revisado.
-CIRURGIAS_HABILITADAS = {"CIRURGIA LASIK"}
+# Separar as duas coisas importa porque a alternativa seria apagar o texto
+# para "desligar" o envio — e aí a liberação futura dependeria de alguém
+# reescrever um texto que já estava pronto e revisado.
+#
+# ✅ AS TRÊS LIBERADAS em 19/12/2026, depois de o Thiago revisar os seis
+# textos. Até então só a LASIK saía: a catarata tinha texto e estava
+# desligada, e o PRK nem texto tinha.
+CIRURGIAS_HABILITADAS = {"CIRURGIA CATARATA", "CIRURGIA LASIK",
+                         "CIRURGIA PRK"}
 
 
 def le_estado():
