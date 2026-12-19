@@ -64,10 +64,21 @@ INTERVALO_MIN, INTERVALO_MAX = 60, 180
 ORIGIN = "send_pre_op"          # tem de estar em DM_ALLOWED_ORIGINS
 GROUP_FOLDER = "whatsapp_atendimento-dra-marina"
 
-D_MENOS = 2                      # manda quando faltar isto ou menos
+# ⛔ VÉSPERA, 19:30 (Thiago, 19/12/2026). Era D-2; mudou porque o texto da
+# catarata agora abre com "Amanhã é o dia da sua cirurgia" — em D-2 ele
+# mentiria na primeira linha e o paciente se programaria para o dia errado.
+#
+# ⚠️ O PRK vai junto. O texto dele não cita dia, então D-1 não o quebra, mas
+# perde um dia de antecedência para combinar acompanhante. Se isso incomodar,
+# a saída é um prazo por cirurgia, não alargar os dois.
+D_MENOS = 1
 DIAS_FRENTE = 120                # alcance da consulta à agenda
 TETO_DIARIO = int(os.environ.get("PRE_OP_TETO_DIARIO", "6"))
-HORA_MIN, HORA_MAX = 8, 20
+# ⚠️ Até 21h, não 20h. A cron dispara 19:30 e o escalonamento soma de 60 a
+# 180 s por paciente: com o teto antigo, o terceiro da fila cairia fora da
+# janela e NÃO seria agendado, calado. Orientação de véspera às 20:05 é
+# aceitável; às 23h não seria.
+HORA_MIN, HORA_MAX = 8, 21
 
 # Status em que a cirurgia ainda vai acontecer. FINALIZADO e CANCELADO ficam
 # de fora: um já passou, o outro não vai ter.
@@ -203,7 +214,7 @@ def main():
         return
 
     print("PRÉ-OPERATÓRIO — %s" % ("ENVIO REAL" if enviar else "modo seco"))
-    print("  manda quando faltar %d dia(s) ou menos" % D_MENOS)
+    print("  manda na véspera (faltando %d dia ou menos)" % D_MENOS)
     print("  já enviadas (estado): %d" % ja)
     print()
     print("  ENVIARIA AGORA (%d):" % len(candidatos))

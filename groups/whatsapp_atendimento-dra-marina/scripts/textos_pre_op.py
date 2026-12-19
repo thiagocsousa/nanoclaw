@@ -74,52 +74,54 @@ def _contato():
             % telefone_medica())
 
 
-# Ordem, títulos e frases idênticos ao PDF "ORIENTAÇÕES - FACO".
+# ⛔ TEXTO NOVO, entregue pelo Thiago em 19/12/2026, SUBSTITUINDO a
+# transcrição do PDF "ORIENTAÇÕES - FACO" que estava aqui.
+#
+# Três diferenças que mudam o desenho, não só as palavras:
+#
+# 1. ⛔ DIZ "AMANHÃ". É mensagem de VÉSPERA, então o gatilho da catarata
+#    passou de D-2 para D-1. Disparar em D-2 faria o texto mentir na primeira
+#    linha e o paciente se programar para o dia errado.
+# 2. Junta pré e pós num texto só: metade é o dia da cirurgia, metade é a
+#    recuperação. O PDF antigo separava.
+# 3. ⚠️ TRAZ A PRÓPRIA LINHA DE CONTATO ("Qualquer dúvida, conte conosco!"),
+#    sem telefone. Por isso entra em `SEM_CONTATO`: anexar o
+#    "Qualquer dúvida, o WhatsApp da Dra. Marina Costa é ..." daria duas
+#    frases de contato seguidas.
+#
+#    A ASSINATURA, essa é a padrão, a pedido dele (19/12/2026). O texto que
+#    ele entregou terminava em "Com carinho, Lumis Oftalmologia"; trocado por
+#    `clinica.assinatura()`, que é a mesma dos outros textos deste número.
+#    Paciente que recebe duas marcas do mesmo WhatsApp desconfia, e a
+#    assinatura mora em UM lugar justamente para não divergir.
 CATARATA = (
-    "Olá, *{primeiro_nome}*!\n\n"
-    "Seguem suas *orientações pré-operatórias para Cirurgia de Catarata*.\n\n"
-    "*Cirurgia*: Facoemulsificação com Implante de Lente Intraocular\n"
-    "*Data da cirurgia*: {data_cirurgia}\n\n"
-    "É importante segui-las para garantir uma experiência segura e eficaz.\n\n"
-    "✅ *Nos dias que antecedem a cirurgia*\n"
-    "• Você pode manter suas atividades habituais normalmente.\n"
-    "• Continue usando suas medicações de rotina, exceto se o oftalmologista "
-    "ou cardiologista tiver orientado o contrário.\n"
-    "• Faça sua higiene pessoal normalmente.\n"
-    "• Aguarde o contato da equipe do hospital um dia antes, com a "
-    "confirmação do horário exato da chegada.\n\n"
-    "📍 *No dia da cirurgia*\n\n"
-    "🕕 *Jejum*\n"
-    "• Até 8 horas antes: refeição completa e normal.\n"
-    "• Até 6 horas antes: leite puro sem açúcar ou suco diluído e coado + 2 "
-    "torradas ou 2 bolachas de água e sal (máx. 100 mL).\n"
-    "• Até 2 horas antes: apenas líquidos claros (água, chá sem açúcar, suco "
-    "de maçã ou maracujá coado e diluído, ou isotônicos como Gatorade) — "
-    "máx. 100 mL (adultos).\n"
-    "• Medicações de uso contínuo: podem ser tomadas com até 100 mL de água, "
-    "até 2h antes da cirurgia.\n\n"
-    "🧼 *Higiene*\n"
-    "• Tome banho normalmente e lave bem o rosto com sabonete comum.\n"
-    "• Não use maquiagem, cremes ou hidratantes na face.\n\n"
-    "👕 *Roupas e objetos*\n"
-    "• Use roupas confortáveis e fáceis de vestir/trocar.\n"
-    "• Não traga objetos de valor, como joias, relógios, brincos ou colares.\n\n"
-    "📄 *Levar para o hospital*\n"
-    "• Exames clínicos e parecer cardiológico atualizados.\n"
-    "• Documentos pessoais.\n"
-    "• Acompanhante maior de idade.\n\n"
-    "⚠️ *Motivos que podem levar ao cancelamento da cirurgia*\n"
-    "• Não apresentar os exames pré-operatórios ou parecer cardiológico.\n"
-    "• Jejum incorreto ou descumprimento das orientações.\n"
-    "• Estar com sintomas gripais, febre, mal-estar ou outras condições "
-    "clínicas desfavoráveis.\n"
-    "• Estar sem acompanhante ou com acompanhante menor de idade.\n\n"
-    "*Observações finais*\n"
-    "• O retorno pós cirúrgico costuma ser agendado para cerca de 30 dias "
-    "após o procedimento, salvo orientações específicas.\n"
-    "• As orientações sobre uso de medicações, curativos, cuidados ao dormir, "
-    "cicatrização e retirada de pontos serão passadas no momento da alta "
-    "hospitalar."
+    "Oi, *{primeiro_nome}*! Tudo bem?\n\n"
+    "Amanhã é o dia da sua cirurgia de catarata! A Dra. Marina pediu que a "
+    "gente te lembrasse de algumas orientações importantes.\n\n"
+    "🕐 Chegue ao hospital no horário combinado e respeite as orientações de "
+    "jejum que recebeu.\n\n"
+    "💊 Siga as orientações sobre suas medicações habituais.\n\n"
+    "👕 Use roupas confortáveis e evite maquiagem, cremes no rosto e "
+    "acessórios.\n\n"
+    "👥 Lembre-se de ir com um acompanhante.\n\n"
+    "*Sobre a sua recuperação:*\n\n"
+    "👁️ Nos primeiros dias, a visão ainda pode estar um pouco embaçada. "
+    "Também pode ocorrer leve ardência, lacrimejamento e sensibilidade à "
+    "luz.\n\n"
+    "💧 Use o colírio nos horários indicados na receita. Lave as mãos antes "
+    "da aplicação e evite encostar a ponta do frasco no olho.\n\n"
+    "🛏️ Evite dormir sobre o lado do olho operado durante os primeiros 7 "
+    "dias.\n\n"
+    "🚿 Você poderá tomar banho e lavar os cabelos, tomando cuidado para não "
+    "deixar cair água ou shampoo diretamente no olho.\n\n"
+    "🚫 Evite esfregar os olhos, carregar peso e realizar esforços físicos "
+    "intensos nos primeiros dias.\n\n"
+    "🏠 Não será necessário ficar de repouso absoluto. Você poderá realizar "
+    "atividades leves, ler, assistir à televisão e utilizar o celular, "
+    "conforme se sentir confortável.\n\n"
+    "Queremos que você chegue amanhã com tranquilidade. Estaremos com você "
+    "durante essa etapa e ao longo da sua recuperação.\n\n"
+    "Qualquer dúvida, conte conosco!"
 )
 
 # Ordem, títulos e frases idênticos ao PDF "ORIENTAÇÕES - PRK".
@@ -148,6 +150,11 @@ PRK = (
     "deste processo."
 )
 
+# ⛔ Textos que já dizem como falar com a clínica. Recebem a assinatura
+# padrão, mas NÃO a linha de contato — anexá-la daria duas frases seguidas
+# dizendo a mesma coisa.
+SEM_CONTATO = {"CIRURGIA CATARATA"}
+
 # procedimento (como vem da CNN) -> template
 # ⛔ "CIRURGIA LASIK" NÃO ESTÁ AQUI de propósito. Ver o aviso no topo.
 POR_CIRURGIA = {
@@ -171,6 +178,8 @@ def texto(cirurgia, nome_completo, data_cirurgia):
     t = POR_CIRURGIA.get((cirurgia or "").strip().upper())
     if not t:
         return None
-    return (t.format(primeiro_nome=primeiro_nome(nome_completo),
+    corpo = t.format(primeiro_nome=primeiro_nome(nome_completo),
                      data_cirurgia=data_cirurgia)
-            + _contato() + "\n\n" + assinatura())
+    chave = (cirurgia or "").strip().upper()
+    rodape = "" if chave in SEM_CONTATO else _contato()
+    return corpo + rodape + "\n\n" + assinatura()

@@ -271,6 +271,28 @@ Siga a seção "Lembrete de consulta" do seu CLAUDE.md: poste o resumo NO GRUPO.
 <internal>Resumo semanal da clínica, postado no grupo. Só leitura, nenhuma mensagem a paciente. Nenhuma ação sua é necessária.</internal>`,
   },
   {
+    // Orientação PRÉ-operatória, na VÉSPERA às 19:30 (Thiago, 19/12/2026).
+    //
+    // ⛔ O horário não é estético: o texto da catarata abre com "Amanhã é o
+    // dia da sua cirurgia". Disparar em outro dia faz o texto mentir na
+    // primeira linha.
+    //
+    // ⛔ SÓ CATARATA E PRK. LASIK não tem pré-operatório escrito, e o script
+    // recusa em vez de mandar o texto parecido.
+    //
+    // Não envia daqui: agenda uma task `once` por paciente com 60 a 180 s
+    // entre elas, porque disparo no mesmo segundo é o que faz a Meta
+    // bloquear o número.
+    id: 'marina-pre-op-vespera',
+    group_folder: 'whatsapp_atendimento-dra-marina',
+    chat_jid: '120363287717747603@g.us',
+    schedule_value: '30 19 * * *',          // 19:30 (America/Fortaleza)
+    context_mode: 'isolated',
+    script: 'python3 /workspace/group/scripts/cirurgia_pre_op.py --enviar',
+    prompt: `\
+<internal>Orientação pré-operatória da véspera. Agenda o envio escalonado e some. Só acorda você quando alguém NÃO recebeu — cirurgia sem texto, não liberada, ou sem telefone.</internal>`,
+  },
+  {
     // Orientação PÓS-operatória, na noite da cirurgia.
     //
     // ⛔ 18:45, horário definido pelo Thiago em 11/12/2026, e UMA passada só.
