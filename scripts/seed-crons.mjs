@@ -286,7 +286,15 @@ Siga a seção "Lembrete de consulta" do seu CLAUDE.md: poste o resumo NO GRUPO.
     id: 'marina-pre-op-vespera',
     group_folder: 'whatsapp_atendimento-dra-marina',
     chat_jid: '120363287717747603@g.us',
-    schedule_value: '30 19 * * *',          // 19:30 (America/Fortaleza)
+    // ⛔ 19:15, QUINZE MINUTOS ANTES DO PÓS, e a defasagem é o ponto.
+    //
+    // Cada script escalona por dentro (60 a 180 s entre pacientes), mas eles
+    // NÃO se conhecem: com os dois às 19:30, um dia que tivesse cirurgia
+    // amanhã E cirurgia hoje produziria dois fluxos paralelos começando no
+    // mesmo segundo — o escalonamento de cada um intacto, e ainda assim duas
+    // mensagens quase juntas. É o padrão que o escalonamento existe para
+    // evitar. Separar os horários resolve sem acrescentar aleatoriedade.
+    schedule_value: '15 19 * * *',          // 19:15 (America/Fortaleza)
     context_mode: 'isolated',
     script: 'python3 /workspace/group/scripts/cirurgia_pre_op.py --enviar',
     prompt: `\
@@ -315,9 +323,9 @@ Siga a seção "Lembrete de consulta" do seu CLAUDE.md: poste o resumo NO GRUPO.
     id: 'marina-pos-op-noite',
     group_folder: 'whatsapp_atendimento-dra-marina',
     chat_jid: '120363287717747603@g.us',   // grupo Atendimento Dra Marina
-    // ⛔ 19:30, igual ao pré-operatório (Thiago, 19/12/2026): "todas as
-    // mensagens são às 19:30, seja do dia anterior, no dia da cirurgia ou
-    // D+3". Um horário só para tudo que fala de cirurgia.
+    // ⛔ 19:30, quinze minutos DEPOIS do pré-operatório. Os dois estavam no
+    // mesmo minuto e colidiriam nos dias com cirurgia nas duas pontas — ver
+    // o comentário do `marina-pre-op-vespera`.
     schedule_value: '30 19 * * *',          // 19:30 (America/Fortaleza)
     context_mode: 'isolated',
     script: 'python3 /workspace/group/scripts/cirurgia_pos_op.py --enviar',
