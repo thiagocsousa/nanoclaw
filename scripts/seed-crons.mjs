@@ -271,6 +271,46 @@ Siga a seção "Lembrete de consulta" do seu CLAUDE.md: poste o resumo NO GRUPO.
 <internal>Resumo semanal da clínica, postado no grupo. Só leitura, nenhuma mensagem a paciente. Nenhuma ação sua é necessária.</internal>`,
   },
   {
+    // AVALIAÇÃO DA LARA, sábado à tarde (Thiago, 21/12/2026).
+    //
+    // Lê a fila de revisão da semana e lista o que ela NÃO soube classificar,
+    // separado POR MOTIVO. O agente propõe melhoria só sobre o balde que o
+    // script não decide.
+    //
+    // ⛔ SÁBADO À TARDE é fora da janela da Lara (sáb 8h-12h), e isso é
+    // deliberado: a avaliação lê a semana fechada, e rodar dentro da janela
+    // misturaria decisões que ainda vão acontecer.
+    //
+    // ⚠️ O QUE ELE NÃO MEDE: a Lara está em observação, então o material são
+    // PROPOSTAS dela, não mensagens que chegaram a alguém. Dá para julgar "ela
+    // soube o que era?"; não dá para julgar "a resposta resolveu?", porque não
+    // existe reação de paciente para ler.
+    //
+    // ⚠️ VOLUME: ~21 decisões por semana, ~4 não classificadas. O script LISTA
+    // em vez de calcular taxa, de propósito — percentual sobre 4 casos engana,
+    // e este projeto já se enganou assim com "0% de conversão" em 8 pessoas.
+    //
+    // ⛔ O agente PROPÕE, não edita. `templates.json` tem texto aprovado pela
+    // Marina. E antes de propor qualquer intenção nova, tem de ler a lista de
+    // "quando usar DESCONHECIDO" no CLAUDE.md da pasta: metade do que parece
+    // lacuna é escalada que a clínica decidiu — atestado, receita, laudo,
+    // atendimento online, domiciliar, encaixe.
+    id: 'lara-avaliacao-semanal',
+    group_folder: 'whatsapp_atendimento-teste',
+    chat_jid: '120363275085162068@g.us',   // grupo Assuntos Financeiros Dra Marina
+    schedule_value: '0 14 * * 6',           // sábado, 14h (America/Fortaleza)
+    context_mode: 'isolated',
+    script: 'python3 /workspace/group/scripts/avaliar_lara.py',
+    prompt: `\
+<internal>Avaliação semanal da Lara. O script já postou o resumo no grupo e te passou, em \`data.a_triar\`, as mensagens que ELE não soube classificar — ele exclui com confiança spam, equipe, parceiro, cadastro e anexo, mas não distingue continuação de conversa de buraco de catálogo, porque isso exige ler o fio.
+
+Sua tarefa: para cada uma, dizer se é (a) continuação de uma conversa que a recepção já atendia, (b) pergunta que JÁ tem intenção e o classificador errou — diga qual —, ou (c) pergunta sem intenção nenhuma.
+
+Só o grupo (c) vira proposta. Antes de propor, leia a seção "Quando usar DESCONHECIDO" do CLAUDE.md desta pasta: atestado, receita, laudo, remarcação, atendimento online, domiciliar, encaixe e assunto alheio escalam DE PROPÓSITO, e propor intenção para eles desfaz decisão da clínica.
+
+Poste no grupo apenas se houver (b) ou (c). Proponha o NOME e o critério (\`quando\`) da intenção; NUNCA escreva o texto que iria ao paciente — esse é da Dra. Marina. Nenhuma mensagem a paciente, em hipótese alguma.</internal>`,
+  },
+  {
     // Orientação PRÉ-operatória, na VÉSPERA às 19:30 (Thiago, 19/12/2026).
     //
     // ⛔ O horário não é estético: o texto da catarata abre com "Amanhã é o
