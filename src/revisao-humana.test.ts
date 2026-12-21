@@ -274,7 +274,7 @@ describe('modo observação', () => {
     expect(ainda?.enviando).toBeFalsy();
   });
 
-  it('o texto avisa que NÃO foi enviado, e não convida a aprovar', async () => {
+  it('o texto pede VEREDITO e nunca promete envio', async () => {
     vi.resetModules();
     const m = await import('./revisao-humana.js');
     const p = m.registraParaRevisao(PASTA_OBS, {
@@ -285,8 +285,20 @@ describe('modo observação', () => {
       jaMarcou: false,
     });
     const t = m.textoDaRevisao(p, true);
-    expect(t).toContain('NÃO foi enviado');
-    expect(t).not.toContain(`ok ${p.codigo}`);
+    // ⛔ MUDOU EM 21/12/2026. Até aqui o texto de observação só avisava que nada
+    // tinha sido enviado, e NÃO convidava a responder — correto e inútil: dois
+    // meses produziram 777 propostas e nenhum registro de acerto, porque o
+    // julgamento acontecia na cabeça de quem lia e sumia na rolagem do grupo.
+    // Sem contagem, "até eu confiar nela" não tem como chegar.
+    //
+    // Agora ele pede veredito. O `ok` em observação GRAVA e segue recusando o
+    // envio — `aprova` continua devolvendo undefined, o que o teste acima prova.
+    expect(t).toContain('Nada foi enviado ao paciente');
+    expect(t).toContain(`ok ${p.codigo}`);
+    expect(t).toContain(`nao ${p.codigo}`);
+    // ⛔ A PROPRIEDADE QUE NÃO PODE CAIR: o texto de observação nunca promete
+    // envio. Era isto que a asserção antiga protegia, e é o que fica.
+    expect(t).not.toMatch(/para enviar ao paciente/i);
     // Sem o modo, o convite volta: a trava é por pasta, não global.
     expect(m.textoDaRevisao(p, false)).toContain(`ok ${p.codigo}`);
   });
@@ -624,5 +636,139 @@ describe('chaveDaSessao', () => {
   it('CONTROLE NEGATIVO: DM de pasta NÃO observada continua pela pasta', () => {
     // A DM do Thiago (whatsapp_main) e a da Marina não mudam de chave.
     expect(mod.chaveDaSessao('whatsapp_marina', DM)).toBe('whatsapp_marina');
+  });
+});
+
+/**
+ * ⛔ O VEREDITO, de 21/12/2026 — o instrumento que faltava para "até eu confiar
+ * nela" poder chegar.
+ *
+ * A observação roda desde outubro e acumulou 777 propostas com ZERO registro de
+ * acerto. Não por negligência: `aprova` recusa em observação, de propósito — um
+ * `ok` digitado por engano liberaria mensagem a paciente real —, e não havia
+ * onde anotar o julgamento. Ele acontecia na cabeça de quem lia e sumia na
+ * rolagem do grupo.
+ */
+describe('o veredito', () => {
+  const PASTA_OBS = 'whatsapp_obs-teste';
+
+  beforeEach(() => {
+    process.env.REVISAO_HUMANA_FOLDERS = PASTA_OBS;
+    process.env.OBSERVACAO_FOLDERS = PASTA_OBS;
+    process.env.REVISAO_JID = '55999@g.us';
+    fs.mkdirSync(path.join(RAIZ, PASTA_OBS), { recursive: true });
+    for (const f of ['respostas_pendentes.json', 'vereditos.jsonl'])
+      fs.rmSync(path.join(RAIZ, PASTA_OBS, f), { force: true });
+    vi.resetModules();
+  });
+
+  it('reconhece "nao CODIGO" nas formas que alguém digita', async () => {
+    const m = await import('./revisao-humana.js');
+    for (const t of [
+      'nao R7K2',
+      'não R7K2',
+      'NAO r7k2',
+      'n R7K2',
+      'errado R7K2',
+      'ruim R7K2',
+    ])
+      expect(m.codigoDoNao(t), t).toBe('R7K2');
+  });
+
+  // ⛔ "no" NÃO conta: em português é preposição ("no grupo", "no horário"), e
+  // um "no R7K2" seria fácil de digitar sem querer — registrando como errada uma
+  // proposta que ninguém julgou.
+  it('não confunde a preposição "no"', async () => {
+    const m = await import('./revisao-humana.js');
+    expect(m.codigoDoNao('no R7K2')).toBeUndefined();
+    expect(m.codigoDoNao('não')).toBeUndefined();
+    expect(m.codigoDoNao('nao foi isso que eu quis dizer')).toBeUndefined();
+  });
+
+  it('grava certo e errado, e APPEND em vez de reescrever', async () => {
+    const m = await import('./revisao-humana.js');
+    const a = m.registraParaRevisao(PASTA_OBS, {
+      chatJid: '5586999@s.whatsapp.net',
+      partes: ['uma'],
+      intencao: 'preco_consulta',
+      pergunta: 'quanto?',
+      jaMarcou: false,
+    });
+    const b = m.registraParaRevisao(PASTA_OBS, {
+      chatJid: '5586998@s.whatsapp.net',
+      partes: ['outra'],
+      intencao: 'abertura',
+      pergunta: 'oi',
+      jaMarcou: false,
+    });
+    m.registraVeredito(PASTA_OBS, a, true);
+    m.registraVeredito(PASTA_OBS, b, false);
+    // ⛔ Mudar de ideia é LINHA NOVA, não correção — senão a contagem depende de
+    // quem editou por último.
+    m.registraVeredito(PASTA_OBS, a, false);
+
+    const fp = path.join(RAIZ, PASTA_OBS, 'vereditos.jsonl');
+    const linhas = fs
+      .readFileSync(fp, 'utf-8')
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => JSON.parse(l));
+    expect(linhas).toHaveLength(3);
+    expect(linhas.map((x) => x.certo)).toEqual([true, false, false]);
+    expect(linhas[0].intencao).toBe('preco_consulta');
+    // ⛔ A pergunta do paciente NÃO entra: o veredito conta acerto, e o arquivo
+    // vive na pasta do grupo. O `codigo` liga à pendência, que já a tem.
+    for (const l of linhas) expect(l.pergunta).toBeUndefined();
+  });
+
+  it('acha a pendência pelo código, em qualquer pasta', async () => {
+    const m = await import('./revisao-humana.js');
+    const p = m.registraParaRevisao(PASTA_OBS, {
+      chatJid: '5586999@s.whatsapp.net',
+      partes: ['x'],
+      intencao: 'abertura',
+      pergunta: 'oi',
+      jaMarcou: false,
+    });
+    expect(m.achaPendente(p.codigo)?.pendente.intencao).toBe('abertura');
+    expect(m.achaPendente(p.codigo.toLowerCase())?.folder).toBe(PASTA_OBS);
+    expect(m.achaPendente('ZZZZ')).toBeUndefined();
+  });
+});
+
+/**
+ * ⛔ AS DUAS PORTAS DO VEREDITO. O `nao` e o `ok` em observação são tratados no
+ * laço de mensagens (`index.ts`), e o que não pode acontecer é um deles enviar.
+ */
+describe('o laço trata veredito sem enviar', () => {
+  it('index.ts grava veredito e não entrega em observação', async () => {
+    const idx = fs.readFileSync(
+      path.join(import.meta.dirname, 'index.ts'),
+      'utf-8',
+    );
+    const i = idx.indexOf('const codigoNao = codigoDoNao(trimmed);');
+    expect(i, 'o parser do `nao` sumiu do laço').toBeGreaterThan(0);
+    const bloco = idx.slice(i, i + 2600);
+    // Grava nos dois caminhos.
+    expect(bloco).toContain(
+      'registraVeredito(achadoP.folder, achadoP.pendente, false)',
+    );
+    expect(bloco).toContain(
+      'registraVeredito(achadoP.folder, achadoP.pendente, true)',
+    );
+    // ⛔ E os dois RETORNAM antes de qualquer envio ao paciente.
+    expect(bloco).toMatch(/registrado como \*errado\*[\s\S]{0,400}return;/);
+    expect(bloco).toMatch(/modo observação[\s\S]{0,500}return;/);
+  });
+
+  // ⛔ O gate de contato novo afrouxa SÓ em observação. Fora dela ele barra,
+  // como desde 12/12/2026.
+  it('o gate afrouxa apenas em observação', async () => {
+    const canal = fs.readFileSync(
+      path.join(import.meta.dirname, 'channels', 'whatsapp.ts'),
+      'utf-8',
+    );
+    expect(canal).toContain('const soPropoe = emObservacao(dono, chatJid);');
+    expect(canal).toContain('if ((!veredito.novo || jaFalou) && !soPropoe) {');
   });
 });

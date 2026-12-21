@@ -247,6 +247,23 @@ export interface RespostaPendente {
   intencao: string;
   /** O que o paciente perguntou, para quem revisa julgar se a resposta cabe. */
   pergunta: string;
+  /**
+   * O contato era NOVO quando a proposta nasceu? (21/12/2026.)
+   *
+   * ⛔ Existe para quem JULGA, não para o host. Desde 12/12 a Lara só abre turno
+   * para contato novo; em observação esse gate afrouxa, porque nada chega ao
+   * paciente e o catálogo de quem VOLTA (`cancelar_consulta`,
+   * `remarcar_consulta`, `nota_fiscal_pf`) precisa entrar na amostra — sem isso
+   * ele nunca é exercitado e nunca gera confiança.
+   *
+   * Mas as duas propostas se julgam diferente: a de contato conhecido é um turno
+   * no MEIO de uma conversa que a recepção já atendia, então a Lara a vê sem
+   * contexto, e errar ali diz menos sobre ela do que errar numa abertura.
+   * Esconder isso de quem revisa produziria um número injusto contra ela.
+   *
+   * Opcional porque pendência antiga não tem o campo.
+   */
+  contatoNovo?: boolean;
   /** A marcação na agenda já foi feita e só falta avisar. */
   jaMarcou?: boolean;
   cobrado?: boolean;
@@ -314,6 +331,84 @@ export function registraParaRevisao(
   return p;
 }
 
+/**
+ * O "nao CODIGO" de quem revisa: a proposta estava ERRADA.
+ *
+ * ⚠️ Separado do `codigoDaBaixa` de propósito, e não unificado num
+ * `vereditoDaMensagem`. "ok CODIGO" já tem dois significados no sistema (baixa
+ * de escalonamento e aprovação de resposta) e o laço de mensagens resolve essa
+ * ambiguidade por ordem. Enfiar um terceiro significado na mesma função faria a
+ * ordem decidir coisa demais; "nao" é inequívoco e fica à parte.
+ *
+ * ⚠️ Aceita "nao", "não", "n" e "errado". NÃO aceita "no" — em português é
+ * preposição ("no grupo"), e um "no R7K2" seria fácil de digitar sem querer.
+ */
+export function codigoDoNao(texto: string): string | undefined {
+  const m = texto
+    .trim()
+    .match(/^(?:n[aã]o|n|errado|errou|ruim)\s+([A-Za-z0-9]{4})\b/i);
+  return m ? m[1].toUpperCase() : undefined;
+}
+
+/**
+ * A pendência daquele código, e a pasta onde está. Para quem precisa do OBJETO
+ * e não só de "existe" — o veredito grava a intenção e o contatoNovo.
+ */
+export function achaPendente(
+  codigo: string,
+): { folder: string; pendente: RespostaPendente } | undefined {
+  for (const folder of FOLDERS) {
+    const p = lePendentes(folder).find(
+      (x) => x.codigo.toUpperCase() === codigo.toUpperCase(),
+    );
+    if (p) return { folder, pendente: p };
+  }
+  return undefined;
+}
+
+/**
+ * Grava o julgamento de uma proposta, SEM enviar nada.
+ *
+ * ⛔ É o instrumento que faltava para "até eu confiar nela" poder chegar. A
+ * observação roda desde outubro e acumulou 777 propostas com ZERO registro de
+ * acerto — não por negligência, mas porque `aprova` recusa em observação (de
+ * propósito: um `ok` digitado por engano liberaria mensagem a paciente real) e
+ * não havia onde anotar o julgamento.
+ *
+ * ⚠️ APPEND, nunca reescreve. Veredito é histórico: mudar de ideia sobre uma
+ * proposta é uma LINHA NOVA, não uma correção da anterior — senão a contagem
+ * depende de quem editou por último.
+ *
+ * ⚠️ Não bloqueia nada se falhar. Perder um veredito custa uma amostra; quebrar
+ * o laço de mensagens custa o atendimento.
+ */
+export function registraVeredito(
+  folder: string,
+  p: RespostaPendente,
+  certo: boolean,
+): void {
+  try {
+    const fp = path.join(GROUPS_DIR, folder, 'vereditos.jsonl');
+    fs.appendFileSync(
+      fp,
+      JSON.stringify({
+        codigo: p.codigo,
+        quando: new Date().toISOString(),
+        certo,
+        intencao: p.intencao,
+        contatoNovo: p.contatoNovo,
+        // ⛔ A pergunta do paciente NÃO entra. O veredito é para contar acerto,
+        // e este arquivo vive na pasta do grupo — texto de paciente aqui seria
+        // dado clínico guardado sem precisar. O `codigo` liga à pendência, que
+        // já o tem.
+      }) + '\n',
+      'utf-8',
+    );
+  } catch (err) {
+    logger.warn({ err, folder, codigo: p.codigo }, 'veredito: não gravou');
+  }
+}
+
 /** A mensagem que o grupo recebe. */
 export function textoDaRevisao(
   p: RespostaPendente,
@@ -325,15 +420,29 @@ export function textoDaRevisao(
     : '';
   // Em observação não promete envio: dizer "responda ok" seria convidar a
   // liberar mensagem para paciente real numa semana em que isso não é o acordo.
+  // ⚠️ Em observação o fecho PEDE JULGAMENTO (21/12/2026). Antes ele só avisava
+  // que nada tinha sido enviado — correto e inútil: dois meses de observação
+  // produziram 777 propostas e NENHUM registro de "esta estava certa", porque o
+  // julgamento acontecia na cabeça de quem lia e sumia na rolagem do grupo. Sem
+  // registro, "até eu confiar nela" não tem como chegar: não há o que contar.
+  //
+  // O `ok` continua RECUSANDO o envio em observação — a trava é a mesma. O que
+  // mudou é que agora ele também grava um veredito.
   const fecho = observacao
-    ? '_Modo observação: isto NÃO foi enviado ao paciente._'
+    ? `_Nada foi enviado ao paciente._\n\n` +
+      `Responda *ok ${p.codigo}* se a resposta está certa, ou ` +
+      `*nao ${p.codigo}* se não está. Fica registrado; nada é enviado.`
     : `Responda *ok ${p.codigo}* para enviar ao paciente.`;
   const cabeca = observacao
     ? `👁️ *Resposta que a Lara daria* · *${p.codigo}*`
     : `📝 *Resposta pronta* · *${p.codigo}*`;
   return (
     `${cabeca}\n\n` +
-    `*Paciente:* ${p.pergunta}\n\n` +
+    `*Paciente:* ${p.pergunta}\n` +
+    (p.contatoNovo === undefined
+      ? ''
+      : `_${p.contatoNovo ? 'Contato novo' : 'Contato conhecido — turno no meio de conversa que a recepção já atendia'}_\n`) +
+    `\n` +
     `${corpo}${aviso}\n\n` +
     `${fecho}`
   );

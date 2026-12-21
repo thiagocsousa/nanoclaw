@@ -52,7 +52,7 @@ import {
   chaveTelefone,
   type LinhaSla,
 } from '../contato-novo.js';
-import { destinoDaRevisao } from '../revisao-humana.js';
+import { destinoDaRevisao, emObservacao } from '../revisao-humana.js';
 import {
   referralDeMensagem,
   temAlgumSinal,
@@ -930,14 +930,33 @@ export class WhatsAppChannel implements Channel {
         const conhecidosSla = this.carregaJaConversaram(dono);
         const jaFalou = !!chave && conhecidosSla.has(chave);
         if (chave) conhecidosSla.add(chave);
-        if (!veredito.novo || jaFalou) {
+        /**
+         * ⛔ EM OBSERVAÇÃO O GATE AFROUXA, de propósito (Thiago, 21/12/2026).
+         *
+         * O gate de contato novo (12/12) protege de verdade: paciente conhecido
+         * está no meio de uma conversa que a recepção já atendia, e a Lara
+         * responderia sem contexto. Mas ele tem um efeito que só apareceu
+         * medindo: o catálogo de quem VOLTA — `cancelar_consulta`,
+         * `remarcar_consulta`, `nota_fiscal_pf`, `retorno_incluso` — nunca é
+         * exercitado, porque o gate exclui exatamente essa gente.
+         *
+         * Medido: `nota_fiscal_pf` disparou 2 vezes na fila inteira, as duas
+         * ANTES do gate; depois dele, em 21 decisões, zero. Ou seja, a trava que
+         * protege também impede a própria confiança de chegar — e o Thiago disse
+         * que o gate é TEMPORÁRIO, "até eu confiar nela".
+         *
+         * ⚠️ Em observação nada chega ao paciente: `aprova` recusa, e o `ok` só
+         * grava veredito. Então deixar passar aqui aumenta o MATERIAL a julgar
+         * sem aumentar risco nenhum — o risco está no envio, e o envio continua
+         * travado. Fora de observação o gate volta a barrar.
+         */
+        const soPropoe = emObservacao(dono, chatJid);
+        if ((!veredito.novo || jaFalou) && !soPropoe) {
           const motivo = jaFalou ? 'ja-conversou' : veredito.motivo;
           logger.info(
             { jid: chatJid, motivo },
             'contato-novo: NÃO é novo — a Lara não abre turno',
           );
-          // Em observação nada vai ao paciente: o aviso vai para a revisão,
-          // para você ver quem teria recebido a mensagem padrão.
           const d = destinoDaRevisao();
           void this.sendMessage(
             d.jid,
@@ -948,6 +967,15 @@ export class WhatsAppChannel implements Channel {
             'alerta',
           ).catch(() => undefined);
           continue;
+        }
+        if ((!veredito.novo || jaFalou) && soPropoe) {
+          logger.info(
+            {
+              jid: chatJid,
+              motivo: jaFalou ? 'ja-conversou' : veredito.motivo,
+            },
+            'contato-novo: conhecido, mas em observação a Lara propõe mesmo assim',
+          );
         }
 
         // ⚠️ A MESMA extração do caminho normal. Até 22/10/2026 aqui havia uma

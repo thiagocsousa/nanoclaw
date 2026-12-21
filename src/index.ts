@@ -111,26 +111,29 @@ import {
 } from './expediente.js';
 import { abreConversa, conversaAbertaEm } from './memoria-conversa.js';
 import {
-  chaveDaSessao,
+  achaPendente,
   algumaPastaEmObservacao,
-  capturaDeDmLigada,
-  emObservacao,
-  soFalaDaClinica,
-  podeMostrarPresenca,
-  retemResposta,
-  lePendentes,
-  type OrigemDeEgresso,
-  pastaDeObservacaoDeDm,
-  podeEntregar,
   aprovaEmQualquerPasta,
+  capturaDeDmLigada,
+  chaveDaSessao,
+  codigoDoNao,
   concluiEnvio,
   destinoDaRevisao,
   devolveAFila,
+  emObservacao,
+  lePendentes,
+  pastaDeObservacaoDeDm,
   pastasComRevisao,
-  tickRevisaoSla,
   podeAprovar,
+  podeEntregar,
+  podeMostrarPresenca,
   registraParaRevisao,
+  registraVeredito,
+  retemResposta,
+  soFalaDaClinica,
   textoDaRevisao,
+  tickRevisaoSla,
+  type OrigemDeEgresso,
 } from './revisao-humana.js';
 import { logger } from './logger.js';
 import {
@@ -1507,30 +1510,55 @@ async function main(): Promise<void> {
       // se quis dizer. `aprovaEmQualquerPasta` devolve undefined quando não é,
       // e aí o fluxo segue para a baixa.
       if (!msg.is_bot_message && podeAprovar(chatJid)) {
-        const codigo = codigoDaBaixa(trimmed);
+        const codigoOk = codigoDaBaixa(trimmed);
+        // ⛔ "nao CODIGO" é VEREDITO, nunca envio (21/12/2026). Ele existe
+        // porque dois meses de observação produziram 777 propostas e nenhum
+        // registro de acerto: `aprova` recusa em observação, de propósito, e o
+        // julgamento acontecia na cabeça de quem lia e sumia na rolagem do
+        // grupo. Sem contagem, "até eu confiar nela" não tem como chegar.
+        const codigoNao = codigoDoNao(trimmed);
+        const codigo = codigoOk ?? codigoNao;
+        const achadoP = codigo ? achaPendente(codigo) : undefined;
+
         // ⚠️ Em observação `aprova` recusa e devolve undefined — e sem este
         // aviso o fluxo cairia na baixa de escalonamento e o `ok` morreria em
         // silêncio. Falhar calado é o pior desfecho: quem digitou acha que
         // aprovou. Mesmo raciocínio do comentário do `REVISAO_JID`.
         const pendenteEmObservacao =
-          codigo &&
-          pastasComRevisao().some((f) =>
-            lePendentes(f).some(
-              (x) =>
-                x.codigo.toUpperCase() === codigo.toUpperCase() &&
-                emObservacao(f, x.chatJid),
-            ),
-          );
-        if (pendenteEmObservacao) {
-          logger.warn(
-            { codigo },
-            'observação: `ok` recusado, nada é enviado ao paciente',
+          !!achadoP && emObservacao(achadoP.folder, achadoP.pendente.chatJid);
+
+        // O "nao" nunca envia, dentro ou fora de observação: ele diz que a
+        // resposta estava errada. Registra e responde.
+        if (codigoNao && achadoP) {
+          registraVeredito(achadoP.folder, achadoP.pendente, false);
+          logger.info(
+            { codigo, intencao: achadoP.pendente.intencao },
+            'veredito: proposta julgada ERRADA',
           );
           findChannel(channels, chatJid)
             ?.sendMessage(
               chatJid,
-              `👁️ ${codigo} NÃO foi enviado: estamos em modo observação.\n\n` +
-                `Quem responde o paciente esta semana é a secretária.`,
+              `✍️ ${codigo} registrado como *errado*. Nada foi enviado.`,
+            )
+            .catch((err) => logger.warn({ err }, 'veredito: aviso falhou'));
+          return;
+        }
+
+        if (pendenteEmObservacao && achadoP) {
+          // ⛔ GRAVA O VEREDITO ANTES de recusar o envio. A trava é a mesma de
+          // sempre — nada sai ao paciente —, mas agora o `ok` deixa rastro em
+          // vez de só um aviso que some.
+          registraVeredito(achadoP.folder, achadoP.pendente, true);
+          logger.warn(
+            { codigo },
+            'observação: `ok` recusado, veredito CERTO registrado',
+          );
+          findChannel(channels, chatJid)
+            ?.sendMessage(
+              chatJid,
+              `✍️ ${codigo} registrado como *certo*.\n\n` +
+                `👁️ NÃO foi enviado: estamos em modo observação, e quem ` +
+                `responde o paciente é a secretária.`,
             )
             .catch((err) =>
               logger.warn({ err }, 'observação: aviso do `ok` falhou'),
