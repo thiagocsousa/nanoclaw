@@ -37,7 +37,7 @@ infantil (hoje parcialmente coberta por `menor_de_idade`).
 
 Um agente que recebesse o balde cru proporia intenção para spam. Então a triagem
 é do SCRIPT para o que ele decide COM CONFIANÇA — spam, equipe pelo nome,
-parceiro, menu da própria clínica, cadastro preenchido, anexo puro, fragmento
+parceiro, menu da própria clínica, dados de NF-e, anexo puro, fragmento
 curto sem palavra de pergunta.
 
 ⚠️ E SÓ ISSO. Tentei fazer o regex dizer "isto é pergunta de paciente novo" e ele
@@ -139,13 +139,26 @@ SPAM = re.compile(
 SO_ANEXO = re.compile(
     r"\[(pdf|áudio|audio)[^\]]*\]|pdf-reader extract|^\s*https?://\S+\s*$|^[\W_]+$",
     re.I)
-# ⛔ FORMULÁRIO DE CADASTRO PREENCHIDO — e este balde existe por DOIS motivos.
+# ⛔ DADOS QUE O PACIENTE PREENCHEU — e este balde existe por DOIS motivos.
 #
-# Não é pergunta, é o paciente respondendo a coleta. E carrega CPF, RG e telefone:
-# sem este corte, o relatório que vai ao grupo imprimiria dado de paciente. Eu só
-# vi porque conferi a triagem contra os dados reais em vez de confiar nela.
+# Não é pergunta, é o paciente respondendo a uma coleta da clínica. E carrega
+# CPF, RG, CEP e telefone: sem este corte, o relatório que vai ao grupo
+# imprimiria dado de paciente. Só vi porque conferi a triagem contra os dados
+# reais em vez de confiar nela.
+#
+# ⚠️ É COLETA DE NOTA FISCAL, não de agendamento (Thiago, 21/12/2026). O
+# formulário se intitula "Informações para agendamento" — rótulo da clínica —,
+# mas os campos entregam outra coisa: CEP, endereço, e-mail e estado civil não
+# marcam consulta. São o que a NFS-e exige do tomador, e o `nfse_coletar.py`
+# registra por quê: sem CPF E CEP a prefeitura devolve `cpfCnpjTomadorInvalido`
+# (L999), que é o erro enganoso cuja causa real era o CEP vazio.
+#
+# Para a triagem o desfecho é o mesmo — não é pergunta da Lara de qualquer jeito
+# —, mas o NOME do balde importa: quem ler o relatório não pode achar que a
+# clínica está coletando cadastro quando está coletando dado de nota.
 CADASTRO = re.compile(
-    r"informacoes para agendamento|\bcpf\b|\brg\b|data de nascimento")
+    r"informacoes para agendamento|\bcpf\b|\brg\b|\bcep\b|estado civil|"
+    r"data de nascimento")
 # Palavra que indica PERGUNTA de verdade, não continuação.
 #
 # ⚠️ A primeira versão usava "curto E sem ?" e errava nos dois sentidos: "Pode
@@ -180,7 +193,7 @@ def motivo(texto):
     if SPAM.search(n):
         return "spam ou prospecção"
     if CADASTRO.search(n):
-        return "formulário de cadastro preenchido"
+        return "dados de NF-e preenchidos pelo paciente"
     if PARCEIRO.search(n) or PARCEIRO_SIGLA.search(t):
         return "clínica ou hospital parceiro"
     if EQUIPE.search(n):
