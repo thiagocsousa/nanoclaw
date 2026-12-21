@@ -292,11 +292,11 @@
     },
     "convenio_consulta": {
       "bloco": "F04",
-      "quando": "pergunta sobre convênio para CONSULTA, em dois casos: (a) genérica, sem nomear plano (\"vocês atendem plano?\", \"trabalham com convênio?\"); (b) nomeando Unimed ou particular. ⛔ MUDOU EM 21/12/2026: nenhum plano atende consulta de ROTINA para paciente novo, nem Unimed — o texto não responde mais \"sim\". Plano parcial nomeado tem intenção própria: IASPI/IAPEP é convenio_iaspi, IPMT é convenio_ipmt. Plano que a clínica não atende de jeito nenhum é convenio_bloqueado; os demais, convenio_nao_atendido. Cobertura de CIRURGIA é convenio_cirurgia.",
+      "quando": "pergunta sobre convênio para CONSULTA, em dois casos: (a) genérica, sem nomear plano (\"vocês atendem plano?\", \"trabalham com convênio?\"); (b) nomeando Unimed ou particular. ⛔ Desde 21/12/2026 nenhum plano atende consulta de ROTINA para paciente novo, nem Unimed — o texto não responde mais \"sim\", e NÃO fala de cirurgia (ver o comentário em `src/convenio-sem-politica.test.ts`). Plano parcial nomeado tem intenção própria: IASPI/IAPEP é convenio_iaspi, IPMT é convenio_ipmt. Plano que a clínica não atende de jeito nenhum é convenio_bloqueado; os demais, convenio_nao_atendido. Cobertura de CIRURGIA é convenio_cirurgia.",
       "acao": "responder",
       "fecho": false,
       "textos": [
-        "As consultas de rotina com a Dra. Marina são particulares, no valor de R$ {valor_consulta}.\n\nPelo convênio, o que atendemos é a avaliação para cirurgia de catarata, que depende de indicação médica e da autorização do plano."
+        "As consultas de rotina com a Dra. Marina são particulares, no valor de R$ {valor_consulta}."
       ],
       "emenda_triagem": true
     },
