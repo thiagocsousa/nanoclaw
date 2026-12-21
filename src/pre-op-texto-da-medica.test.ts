@@ -35,6 +35,37 @@ describe('texto pré-operatório', () => {
     }
   });
 
+  // ⛔ TER TEXTO NÃO É ESTAR LIBERADO, e foi assim que a LASIK ficou dois
+  // dias com texto pronto e sem enviar: eu pus o texto em POR_CIRURGIA em
+  // 19/12/2026 e esqueci CIRURGIAS_HABILITADAS. A versão anterior deste
+  // arquivo passou verde nos dois dias, porque só olhava POR_CIRURGIA.
+  //
+  // A separação entre os dois é proposital — desligar uma cirurgia não pode
+  // exigir apagar um texto conferido. O que não pode é divergirem SEM
+  // alguém ter escrito que divergem. Então: ou as duas listas batem, ou o
+  // arquivo diz em comentário qual cirurgia está desligada de propósito.
+  it('toda cirurgia com texto está liberada, ou o desligamento está escrito', () => {
+    const comTexto = [...TEXTOS.slice(
+      TEXTOS.indexOf('\nPOR_CIRURGIA = {'),
+      TEXTOS.indexOf('def texto('),
+    ).matchAll(/"(CIRURGIA [A-Z]+)"/g)].map((m) => m[1]);
+    const liberadas = [...SCRIPT.slice(
+      SCRIPT.indexOf('CIRURGIAS_HABILITADAS = {'),
+    ).matchAll(/"(CIRURGIA [A-Z]+)"/g)].map((m) => m[1]);
+    expect(comTexto.length).toBeGreaterThan(0);
+    for (const c of comTexto) {
+      if (liberadas.includes(c)) continue;
+      // Desligada: exige justificativa nomeando a cirurgia num comentário.
+      const desligamento = SCRIPT.split('\n').filter(
+        (l) => l.trim().startsWith('#') && l.includes(c.replace('CIRURGIA ', '')),
+      );
+      expect(
+        desligamento.length,
+        `${c} tem texto, não está liberada e ninguém escreveu por quê`,
+      ).toBeGreaterThan(0);
+    }
+  });
+
   // Pedido do Thiago em 11/12/2026: só instrução clínica.
   //
   // ⚠️ Olha SÓ os templates, não o arquivo. A primeira versão varria o

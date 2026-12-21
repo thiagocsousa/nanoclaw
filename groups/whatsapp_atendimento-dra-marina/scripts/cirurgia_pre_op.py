@@ -90,10 +90,13 @@ PREFIXO_CIRURGIA = "CIRURGIA"
 # AUTORIZADO. Mesma separação do pós-operatório, e pelo mesmo motivo —
 # desligar uma cirurgia não pode exigir apagar um texto já conferido.
 #
-# ⚠️ LASIK não está aqui porque não há pré-operatório de LASIK. Os PDFs da
-# Dra. Marina são "ORIENTAÇÕES - FACO" (catarata) e "ORIENTAÇÕES - PRK"; o
-# texto de LASIK que existe é o PÓS, de primeira noite.
-CIRURGIAS_HABILITADAS = {"CIRURGIA CATARATA", "CIRURGIA PRK"}
+# ⚠️ A LASIK entrou em 21/12/2026. Ficou de fora por dois dias por um erro
+# meu: o Thiago mandou o texto de pré-LASIK em 19/12, eu o coloquei em
+# `textos_pre_op.POR_CIRURGIA` e esqueci de habilitar aqui. Ter texto não é
+# estar liberado — é exatamente a separação que este comentário descreve, e
+# ela me pegou. LASIK de 22/01 teria passado em silêncio.
+CIRURGIAS_HABILITADAS = {"CIRURGIA CATARATA", "CIRURGIA LASIK",
+                         "CIRURGIA PRK"}
 
 
 def le_estado():
