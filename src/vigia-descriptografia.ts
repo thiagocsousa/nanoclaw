@@ -155,10 +155,30 @@ export class VigiaDeDescriptografia {
     this.pendentes.set(id, { jid, quando: agora });
   }
 
-  /** Chegou versão legível deste id. Devolve true se havia falha pendente. */
-  chegou(id: string, agora: number = Date.now()): boolean {
+  /**
+   * Chegou versão legível deste id. Devolve true se havia falha pendente.
+   *
+   * ⛔ `ehProvaDeVida` separa DUAS coisas que antes eram uma, e a confusão
+   * teria matado o alarme (medido em 21/12/2026, antes de ir ao ar).
+   *
+   * O `messages.upsert` devolve também o que o PRÓPRIO bot acabou de enviar, e
+   * o bot fala sem parar: cron, SLA, as próprias cobranças. Esse eco chega
+   * legível por construção — o bot não descriptografa o que ele mesmo
+   * escreveu. Se contasse como prova, `legiveis` nunca seria zero e
+   * `avisoDeSessaoQuebrada` jamais dispararia, num servidor onde a condição
+   * estaria permanentemente satisfeita.
+   *
+   * Prova de vida é mensagem de OUTRA pessoa que abriu. O id continua saindo
+   * da lista de pendentes nos dois casos: a contabilidade de recuperação não
+   * muda, só o crédito no placar.
+   */
+  chegou(
+    id: string,
+    agora: number = Date.now(),
+    ehProvaDeVida = true,
+  ): boolean {
     if (!id) return false;
-    this.legiveis.soma(agora, this.janelaMs);
+    if (ehProvaDeVida) this.legiveis.soma(agora, this.janelaMs);
     return this.pendentes.delete(id);
   }
 

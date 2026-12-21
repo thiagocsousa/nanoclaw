@@ -203,3 +203,50 @@ describe('avisoDeSessaoQuebrada', () => {
     expect(t).not.toContain('não sabe distinguir');
   });
 });
+
+// ---------------------------------------------------------------------------
+// Os DOIS defeitos encontrados medindo o alarme em produção, no dia em que ele
+// nasceu (21/12/2026). Os dois o deixariam inerte, em silêncio, para sempre.
+// ---------------------------------------------------------------------------
+
+describe('o que quase deixou o alarme inerte', () => {
+  const T = 1_800_000_000_000;
+  const JANELA = 30 * 60_000;
+
+  // ⛔ O bot fala sem parar (cron, SLA, cobranças) e o upsert devolve o eco.
+  // Contar isso como prova mantinha `legiveis > 0` para sempre.
+  it('eco do próprio bot não vale como prova de vida', () => {
+    const v = new VigiaDeDescriptografia(60_000, 5_000, JANELA);
+    for (let i = 0; i < 20; i++) v.chegou(`eco${i}`, T, false);
+    for (let i = 0; i < 8; i++) v.falhou(`x${i}`, '55@s.whatsapp.net', T);
+    v.expirados(T + 61_000);
+    const placar = v.placar(T + 61_000);
+    expect(placar.legiveis).toBe(0);
+    expect(avisoDeSessaoQuebrada({ agora: T + 61_000, placar })).toBeTruthy();
+  });
+
+  it('mas mensagem de outra pessoa continua valendo e cala o alarme', () => {
+    const v = new VigiaDeDescriptografia(60_000, 5_000, JANELA);
+    v.chegou('de-paciente', T, true);
+    for (let i = 0; i < 8; i++) v.falhou(`x${i}`, '55@s.whatsapp.net', T);
+    v.expirados(T + 61_000);
+    const placar = v.placar(T + 61_000);
+    expect(placar.legiveis).toBe(1);
+    expect(avisoDeSessaoQuebrada({ agora: T + 61_000, placar })).toBeUndefined();
+  });
+
+  // ⛔ A rajada: 77 erros na reconexão e nada depois. Sem varredura por tempo,
+  // a última rajada nunca vira perda — e é ela que prova a sessão quebrada.
+  it('a rajada que não é seguida de nada precisa ser varrida por tempo', () => {
+    const v = new VigiaDeDescriptografia(60_000, 5_000, JANELA);
+    for (let i = 0; i < 9; i++) v.falhou(`r${i}`, '55@s.whatsapp.net', T);
+    // sem varrer, o placar não enxerga nada, por mais que o tempo passe
+    expect(v.placar(T + 10 * 60_000).perdidas).toBe(0);
+    expect(v.aguardando).toBe(9);
+    // varrendo, viram perda e o alarme toca
+    v.expirados(T + 10 * 60_000);
+    const placar = v.placar(T + 10 * 60_000);
+    expect(placar.perdidas).toBe(9);
+    expect(avisoDeSessaoQuebrada({ agora: T + 10 * 60_000, placar })).toBeTruthy();
+  });
+});

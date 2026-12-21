@@ -310,7 +310,27 @@ export class WhatsAppChannel implements Channel {
    * funciona.
    */
   placarDeEntrada(agora: number = Date.now()): PlacarDeEntrada {
+    // ⛔ VARRE ANTES DE LER, e é o conserto de 21/12/2026 — o defeito que teria
+    // deixado o alarme novo inerte no dia em que ele nasceu.
+    //
+    // `expirados` só rodava dentro do `messages.upsert`, ou seja, a falha só
+    // era contabilizada se OUTRA mensagem chegasse depois dela. E a tempestade
+    // de `Bad MAC` é em RAJADA: medido às 23:00 de 21/12, 77 erros na
+    // reconexão e nada depois — o socket replica a fila, falha tudo e cala.
+    // As falhas da última rajada ficavam penduradas para sempre, sem virar
+    // perda, justamente no estado que o alarme existe para enxergar.
+    this.varreDescriptografia(agora);
     return this.vigia.placar(agora);
+  }
+
+  /** Converte em perda o que passou da graça sem versão legível, e loga. */
+  private varreDescriptografia(agora: number): void {
+    for (const perdida of this.vigia.expirados(agora)) {
+      logger.warn(
+        { instancia: this.name, ...perdida },
+        'Mensagem chegou e nunca descriptografou — conteúdo perdido',
+      );
+    }
   }
   /**
    * A continuação do `connect()`. Mora aqui, e não num parâmetro de
@@ -570,7 +590,9 @@ export class WhatsAppChannel implements Channel {
       for (const m of messages) {
         const id = m.key.id || '';
         if (m.message) {
-          this.vigia.chegou(id, agora);
+          // `fromMe` cobre o eco do próprio bot E o do device linkado da
+          // recepção. Nenhum dos dois serve de prova: ver `chegou`.
+          this.vigia.chegou(id, agora, !m.key.fromMe);
           continue;
         }
         this.vigia.falhou(
@@ -579,12 +601,7 @@ export class WhatsAppChannel implements Channel {
           agora,
         );
       }
-      for (const perdida of this.vigia.expirados(agora)) {
-        logger.warn(
-          { instancia: this.name, ...perdida },
-          'Mensagem chegou e nunca descriptografou — conteúdo perdido',
-        );
-      }
+      this.varreDescriptografia(agora);
 
       if (this.opts.groupFolderOwner) {
         // Instância outbound-only (ex.: número do atendimento). NUNCA processa
