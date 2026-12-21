@@ -1,0 +1,160 @@
+/**
+ * Calendário de dia útil da clínica, para o host.
+ *
+ * ⛔ TERCEIRA CÓPIA DA MESMA TABELA, e isso é deliberado — com teste cobrando.
+ *
+ * As outras duas são Python e vivem em pastas de grupo DIFERENTES
+ * (`whatsapp_marina/scripts/janela_envio.py` e
+ * `whatsapp_atendimento-dra-marina/scripts/lembrete_coletar.py`). Elas não
+ * podem virar uma só porque o container monta apenas `/workspace/group`: um
+ * módulo comum na raiz do repo não é alcançável de dentro do container. É a
+ * mesma razão pela qual `cnn.py` e `clinica.py` são copiados por pasta — ver
+ * o docstring deles.
+ *
+ * O host é diferente: roda fora do container e poderia ler qualquer arquivo.
+ * Mas ler o `.py` em tempo de execução para extrair datas por regex seria pior
+ * que copiar — acopla o host ao formato de um script de grupo. Então aqui é a
+ * CÓPIA CANÔNICA, e `feriados-copias.test.ts` falha se alguma das duas em
+ * Python divergir desta.
+ *
+ * ⚠️ As datas foram GERADAS da tabela Python, não digitadas. Conferido em
+ * 21/12/2026: as duas cópias Python concordavam entre si (26 datas cada, zero
+ * diferença), e nada no projeto cobrava isso — a divergência era questão de
+ * tempo, e a terceira cópia seria o gatilho.
+ *
+ * ⚠️ SÓ FERIADO NACIONAL. Não cobre feriado municipal de Teresina nem estadual
+ * do Piauí, igual às duas cópias Python, que dizem o mesmo. Decisão do Thiago
+ * em 21/12/2026: "nacionais agora, locais depois". A consequência, declarada:
+ * em feriado local a Lara ATENDE e promete resposta da recepção para o dia
+ * seguinte, que pode não vir. Para acrescentar, basta pôr a data na lista
+ * abaixo e nas duas cópias Python — o teste aponta qual falta.
+ */
+
+/** `YYYY-MM-DD` na hora da clínica. Nacional, fixo + móvel, 2026–2027. */
+export const FERIADOS: ReadonlySet<string> = new Set([
+  // 2026 — Páscoa: 5/abr
+  '2026-01-01',
+  '2026-02-16',
+  '2026-02-17',
+  '2026-04-03',
+  '2026-04-21',
+  '2026-05-01',
+  '2026-06-04',
+  '2026-09-07',
+  '2026-10-12',
+  '2026-11-02',
+  '2026-11-15',
+  '2026-11-20',
+  '2026-12-25',
+  // 2027 — Páscoa: 28/mar
+  '2027-01-01',
+  '2027-02-08',
+  '2027-02-09',
+  '2027-03-26',
+  '2027-04-21',
+  '2027-05-01',
+  '2027-05-27',
+  '2027-09-07',
+  '2027-10-12',
+  '2027-11-02',
+  '2027-11-15',
+  '2027-11-20',
+  '2027-12-25',
+]);
+
+/**
+ * O último ano coberto pela tabela.
+ *
+ * ⛔ Existe porque tabela de feriado VENCE, e o vencimento é silencioso: em
+ * 2028 todo dia vira dia útil e a Lara passa a atender no Natal prometendo
+ * recepção no dia 26. Quem olha o código não vê nada errado — a lista está
+ * lá, só não tem o ano. `feriados-copias.test.ts` falha quando o fim do
+ * horizonte chega perto, para o aviso vir antes e não depois.
+ */
+export const ULTIMO_ANO_COBERTO = 2027;
+
+export type Dia = readonly [ano: number, mes: number, dia: number];
+
+const iso = ([a, m, d]: Dia): string =>
+  `${a}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+export function ehFeriado(d: Dia): boolean {
+  return FERIADOS.has(iso(d));
+}
+
+/**
+ * Dia da semana (0=domingo) de uma data civil, sem passar por fuso.
+ *
+ * ⚠️ `Date.UTC` de propósito: a entrada já É a data local da clínica, resolvida
+ * por `dataLocal`. Construir com `new Date(a, m-1, d)` usaria o fuso da VM, que
+ * é UTC, e viraria o dia da semana errado perto da meia-noite.
+ */
+export function diaDaSemana(d: Dia): number {
+  return new Date(Date.UTC(d[0], d[1] - 1, d[2])).getUTCDay();
+}
+
+/** Segunda a sexta e não é feriado. */
+export function ehDiaUtil(d: Dia): boolean {
+  const s = diaDaSemana(d);
+  return s >= 1 && s <= 5 && !ehFeriado(d);
+}
+
+function maisUmDia(d: Dia): Dia {
+  const x = new Date(Date.UTC(d[0], d[1] - 1, d[2] + 1));
+  return [x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate()];
+}
+
+/**
+ * O próximo dia útil DEPOIS de `d` (nunca o próprio `d`).
+ *
+ * ⚠️ O limite de 14 voltas não é defensivo à toa: sem ele, uma tabela de
+ * feriado mal editada (um ano inteiro marcado, por exemplo) daria laço
+ * infinito dentro do caminho que responde a paciente. Estourar devolve o dia
+ * seguinte, que é errado mas finito — e o texto que sai ("amanhã") é o menos
+ * danoso dos erros possíveis aqui.
+ */
+export function proximoDiaUtil(d: Dia): Dia {
+  let p = maisUmDia(d);
+  for (let i = 0; i < 14 && !ehDiaUtil(p); i++) p = maisUmDia(p);
+  return p;
+}
+
+const NOME_DO_DIA = [
+  'domingo',
+  'segunda',
+  'terça',
+  'quarta',
+  'quinta',
+  'sexta',
+  'sábado',
+] as const;
+
+/**
+ * Como dizer a um paciente quando a recepção volta, a partir de hoje.
+ *
+ * Pedido do Thiago em 21/12/2026: *"se nao souber responder, informar que
+ * amanhã, ou na segunda, ou no proximo dia útil depois do feriado, vai
+ * conseguir resolver."* As três formas são o MESMO cálculo visto de ângulos
+ * diferentes, então são uma função só.
+ *
+ * ⛔ A frase fala do turno HUMANO, não da janela da Lara. Quem responde "a
+ * partir das 7h30" é a recepção; a Lara só está dizendo quando isso acontece.
+ * Misturar os dois faria a Lara prometer a própria volta, que é às 18h.
+ */
+export function quandoARecepcaoVolta(hoje: Dia): string {
+  const alvo = proximoDiaUtil(hoje);
+  const dif =
+    (Date.UTC(alvo[0], alvo[1] - 1, alvo[2]) -
+      Date.UTC(hoje[0], hoje[1] - 1, hoje[2])) /
+    86400000;
+
+  // Pulou mais que o fim de semana: houve feriado no caminho, e dizer só o
+  // nome do dia deixaria o paciente achando que erramos a conta.
+  const porFeriado =
+    dif > 1 && !(diaDaSemana(hoje) >= 5 && diaDaSemana(alvo) === 1);
+
+  if (dif === 1) return 'amanhã';
+  if (porFeriado)
+    return `na ${NOME_DO_DIA[diaDaSemana(alvo)]}, depois do feriado`;
+  return `na ${NOME_DO_DIA[diaDaSemana(alvo)]}`;
+}

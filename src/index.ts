@@ -105,6 +105,7 @@ import {
   CONVERSA_VIVA_MS,
   dentroDoExpediente,
   wantsSoForaDoExpediente,
+  janelaDaLara,
   podeResponder,
   wantsExpediente,
 } from './expediente.js';
@@ -524,10 +525,14 @@ function expedienteSegura(
   // Vem antes de `wantsExpediente` porque as duas listas se excluem — uma pasta
   // nas duas seria contradição, e aqui a regra mais específica ganha.
   if (wantsSoForaDoExpediente(group.folder)) {
-    if (dentroDoExpediente()) {
+    // ⚠️ Desde 21/12/2026 a pergunta deixou de ser "estamos no expediente?" e
+    // passou a ser "estamos na JANELA da Lara?". Não é a mesma pergunta negada:
+    // o complemento do expediente inclui a madrugada inteira, o domingo e o
+    // sábado todo — 113h/semana contra as 24h pedidas. Ver `janelaDaLara`.
+    if (!janelaDaLara()) {
       logger.info(
         { chatJid, folder: group.folder, mensagens: pendentes },
-        'dentro do expediente: quem atende é humano, pasta silenciada',
+        'fora da janela da Lara, pasta silenciada',
       );
       return true;
     }

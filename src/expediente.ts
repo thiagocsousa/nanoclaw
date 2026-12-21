@@ -25,6 +25,8 @@
  */
 import { readEnvFile } from './env.js';
 
+import { ehFeriado } from './feriados.js';
+
 const envConfig = readEnvFile([
   'EXPEDIENTE_FOLDERS',
   'EXPEDIENTE_INICIO',
@@ -39,6 +41,15 @@ const envConfig = readEnvFile([
   // funcao, "lido a cada chamada, nao cacheado em const". Estava certo sobre a
   // funcao e errado sobre a camada de baixo.
   'FORA_DO_EXPEDIENTE_FOLDERS',
+  // ⚠️ A janela da Lara, pelo mesmo motivo da linha acima. Os padrões no
+  // código já são o que o Thiago pediu (18-22 / sáb 8-12), então esquecer
+  // estas quatro NÃO quebraria nada — só faria um override no `.env` ser
+  // ignorado em silêncio, que é a pior versão do bug: a configuração parece
+  // aplicada e não está. `expediente-chaves.test.ts` cobra a lista inteira.
+  'LARA_SEMANA_INICIO',
+  'LARA_SEMANA_FIM',
+  'LARA_SABADO_INICIO',
+  'LARA_SABADO_FIM',
 ]);
 
 function env(key: string, fallback = ''): string {
@@ -276,4 +287,60 @@ function comoHora(min: number): string {
 
 export function textoDoExpediente(): string {
   return `${comoHora(INICIO)} às ${comoHora(FIM)}, de segunda a sexta`;
+}
+
+/**
+ * A JANELA DA LARA — quando ela atende. (Thiago, 21/12/2026.)
+ *
+ * | dia | janela |
+ * |---|---|
+ * | segunda a sexta | 18:00 às 22:00 |
+ * | sábado | 08:00 às 12:00 |
+ * | domingo | nunca |
+ * | feriado nacional | nunca, o dia todo |
+ *
+ * ⛔ POR QUE NÃO É O COMPLEMENTO DO EXPEDIENTE, que era a trava até hoje.
+ *
+ * `wantsSoForaDoExpediente` fazia a Lara falar sempre que `dentroDoExpediente`
+ * fosse falso. Isso inclui a MADRUGADA inteira de todo dia, o domingo inteiro e
+ * o sábado inteiro — 113 horas por semana, contra as 24 que o Thiago pediu. O
+ * inverso de uma janela não é uma janela: é tudo o que sobra, e o que sobra
+ * aqui é quase a semana toda.
+ *
+ * Então esta é uma janela POSITIVA. O `wantsSoForaDoExpediente` continua sendo
+ * quem SELECIONA a pasta (e segue lendo `FORA_DO_EXPEDIENTE_FOLDERS`, de
+ * propósito: chave nova é chave que alguém esquece de pôr no `.env`, e esta
+ * trava já nasceu morta uma vez por exatamente isso). Esta função responde a
+ * outra pergunta — não "quem", mas "quando".
+ *
+ * ⚠️ Em FERIADO ela cala o dia todo, inclusive no sábado. É o que foi pedido, e
+ * a consequência é declarada: quem escrever num feriado não recebe nada da
+ * Lara, só a ausência nativa do WhatsApp Business. O cálculo de "quando a
+ * recepção volta" já sabe lidar com feriado — ver `quandoARecepcaoVolta` —,
+ * então se um dia a decisão mudar, o texto já está pronto.
+ */
+const LARA_SEMANA_INICIO = minutosDe('LARA_SEMANA_INICIO', '18:00');
+const LARA_SEMANA_FIM = minutosDe('LARA_SEMANA_FIM', '22:00');
+const LARA_SABADO_INICIO = minutosDe('LARA_SABADO_INICIO', '8:00');
+const LARA_SABADO_FIM = minutosDe('LARA_SABADO_FIM', '12:00');
+
+export function janelaDaLara(agora: Date | number = new Date()): boolean {
+  const d = typeof agora === 'number' ? new Date(agora) : agora;
+  if (ehFeriado(dataLocal(d))) return false;
+  const { diaSemana, hora, minuto } = horaLocal(d);
+  const min = hora * 60 + minuto;
+  if (diaSemana >= 1 && diaSemana <= 5)
+    return min >= LARA_SEMANA_INICIO && min < LARA_SEMANA_FIM;
+  if (diaSemana === 6)
+    return min >= LARA_SABADO_INICIO && min < LARA_SABADO_FIM;
+  return false;
+}
+
+/** Como a Lara descreve a própria janela, quando precisa. */
+export function textoDaJanelaDaLara(): string {
+  return (
+    `de segunda a sexta das ${comoHora(LARA_SEMANA_INICIO)} às ` +
+    `${comoHora(LARA_SEMANA_FIM)}, e aos sábados das ` +
+    `${comoHora(LARA_SABADO_INICIO)} às ${comoHora(LARA_SABADO_FIM)}`
+  );
 }

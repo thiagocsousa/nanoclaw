@@ -59,6 +59,15 @@ const SLOTS: Record<string, string> = {
   convenio: 'Unimed',
   hospital: 'Hospital Vilar',
   necessidade: 'cirurgia de catarata',
+  // ⚠️ Estes quatro faltavam e ninguém reclamava: sem valor, a chave crua ia
+  // para a guarda e o teste media texto MEIO RENDERIZADO. Três deles
+  // (`convenio_cadastro`, `dia_b`, `hora_b`) estavam assim desde sempre; só
+  // apareceram em 21/12/2026, quando a regra `slot_nao_preenchido` passou a
+  // bloquear chave literal. O teste abaixo cobra que a lista fique completa.
+  convenio_cadastro: 'Unimed',
+  dia_b: 'quarta',
+  hora_b: '17:40',
+  quando_responde: 'amanhã',
 };
 
 function preenche(texto: string): string {
@@ -580,6 +589,35 @@ describe('nome de intenção não ensina convenção que ela própria quebra', (
       culpados.map((c) => `${c.pai} <- ${c.filhos.join(', ')}`),
       'id pelado convivendo com uma família que ensina outra convenção: ' +
         'ou renomeie o pelado para seguir a família, ou funda a família',
+    ).toEqual([]);
+  });
+});
+
+/**
+ * ⛔ A SUBSTITUIÇÃO TEM DE SER COMPLETA, senão a guarda recebe chave crua e o
+ * teste mede outra coisa.
+ *
+ * Os valores de slot acima são mantidos à mão, e a mão esquece: `dia_b`,
+ * `hora_b` e `convenio_cadastro` ficaram de fora por meses sem que nada
+ * apontasse. Este teste deriva a lista dos PRÓPRIOS templates, então uma chave
+ * nova quebra aqui em vez de passar verde meio renderizada.
+ */
+describe('o harness cobre todos os slots', () => {
+  it('todo slot usado nos textos tem valor plausível', () => {
+    const usados = new Set<string>();
+    for (const d of Object.values(TABELA.intencoes))
+      for (const campo of [d.textos, d.textos_sem_slot])
+        for (const tx of campo ?? [])
+          for (const m of tx.matchAll(/\{(\w+)\}/g)) usados.add(m[1]);
+    expect(
+      usados.size,
+      'nenhum slot encontrado: o regex quebrou',
+    ).toBeGreaterThan(5);
+    const semValor = [...usados].filter((k) => !(k in SLOTS)).sort();
+    expect(
+      semValor,
+      'slot sem valor no harness: a guarda recebe a chave crua e o teste ' +
+        'passa a medir texto meio renderizado',
     ).toEqual([]);
   });
 });

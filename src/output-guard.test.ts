@@ -621,6 +621,15 @@ describe('a guarda contra a tabela de templates aprovados', () => {
     data: '06/10',
     hora: '09:20',
     dia_pedido: 'sábado',
+    // ⚠️ Mesmo buraco do outro harness (`templates-guarda.test.ts`): slot sem
+    // valor chegava à guarda como chave crua. Só apareceu em 21/12/2026, com a
+    // regra `slot_nao_preenchido`. O teste no fim deste describe cobra que a
+    // lista continue completa.
+    paciente: 'Joana',
+    convenio_cadastro: 'Unimed',
+    dia_b: 'quarta',
+    hora_b: '17:40',
+    quando_responde: 'amanhã',
   };
 
   // Textos de `acao: marcar` só saem DEPOIS de uma marcação confirmada pela
@@ -656,6 +665,20 @@ describe('a guarda contra a tabela de templates aprovados', () => {
 
   it('tem texto para conferir', () => {
     expect(casos.length).toBeGreaterThan(30);
+  });
+
+  // ⛔ Derivado dos PRÓPRIOS templates: chave nova quebra aqui em vez de passar
+  // verde meio renderizada. Ver o comentário em `VALOR`.
+  it('todo slot usado tem valor no harness', () => {
+    const usados = new Set<string>();
+    for (const d of Object.values(tabela.intencoes))
+      for (const tx of d.textos ?? [])
+        for (const m of tx.matchAll(/\{(\w+)\}/g)) usados.add(m[1]);
+    expect(usados.size).toBeGreaterThan(5);
+    expect(
+      [...usados].filter((k) => !(k in VALOR)).sort(),
+      'slot sem valor: a guarda recebe a chave crua',
+    ).toEqual([]);
   });
 
   it('NENHUM texto aprovado é bloqueado', () => {

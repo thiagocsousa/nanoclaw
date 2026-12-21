@@ -24,6 +24,8 @@ import fs from 'fs';
 import path from 'path';
 
 import { GROUPS_DIR } from './config.js';
+import { dataLocal } from './expediente.js';
+import { quandoARecepcaoVolta } from './feriados.js';
 import { logger } from './logger.js';
 
 export type Acao =
@@ -184,6 +186,16 @@ export function telefoneDaMedica(): string {
   return (process.env.TELEFONE_MEDICA || '').trim();
 }
 
+/**
+ * Quando a recepção volta, dito a paciente. Resolvido na hora do render e não
+ * passado como slot de propósito: quem chama `renderiza` são seis lugares
+ * diferentes, e exigir que todos lembrem de calcular a data é a receita do slot
+ * que sai vazio — que já aconteceu neste projeto, com o telefone da médica
+ * chegando como "**" a duas pacientes reais.
+ *
+ * ⚠️ Fala do turno HUMANO (7h30), não da janela da Lara (18h). Ver
+ * `quandoARecepcaoVolta`.
+ */
 export const FECHO = 'Ajudo em algo mais?';
 
 /**
@@ -328,7 +340,9 @@ function preenche(
     const v =
       nome === 'telefone_medica'
         ? telefoneDaMedica()
-        : (slots[nome] ?? VALORES[nome]);
+        : nome === 'quando_responde'
+          ? quandoARecepcaoVolta(dataLocal())
+          : (slots[nome] ?? VALORES[nome]);
     if (v === undefined) {
       faltando.push(nome);
       return `{${nome}}`;
@@ -360,8 +374,26 @@ export function renderiza(
 ): Resultado {
   const { confianca = 1, slots = {}, aleatorio = Math.random } = opts;
   const desconhecido = tabela.intencoes.DESCONHECIDO;
+  /**
+   * ⛔ PASSA PELO `preenche`, e isto é conserto de 21/12/2026.
+   *
+   * Até hoje devolvia `desconhecido.textos[0]` CRU. Não aparecia porque o texto
+   * do DESCONHECIDO não tinha slot nenhum — então a ausência de preenchimento
+   * não custava nada, e ninguém notava. No momento em que o texto ganhou
+   * `{quando_responde}`, o paciente passaria a receber a chave literal:
+   * "a recepção resolve isso {quando_responde}".
+   *
+   * E este é o caminho de TODO rebaixamento — 88 deles no log de produção. Não
+   * é um canto raro: é a resposta mais comum que a Lara dá quando não sabe.
+   *
+   * Mesma classe do slot que saiu vazio em 11/12/2026, quando duas pacientes
+   * reais receberam "mande uma mensagem direto para ela: **" porque
+   * `TELEFONE_MEDICA` não estava em `FORWARDED_ENV_VARS`. Lá o slot existia e o
+   * valor faltava; aqui o valor existe e o preenchimento não acontecia.
+   */
   const escala = (motivo: string): Resultado => ({
-    texto: desconhecido?.textos?.[0] ?? 'Só um instante.',
+    texto: preenche(desconhecido?.textos?.[0] ?? 'Só um instante.', slots)
+      .texto,
     acao: 'escalar',
     urgente: false,
     intencao: 'DESCONHECIDO',

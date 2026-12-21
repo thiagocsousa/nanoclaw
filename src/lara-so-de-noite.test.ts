@@ -102,21 +102,34 @@ describe('os textos de escalonamento', () => {
       // ⛔ "Só um instante" é promessa de que alguém vem agora. Fora do
       // expediente ninguém vem, e esse texto já vazou para 5 pacientes reais.
       expect(texto, nome).not.toMatch(/s[óo] um instante/i);
-      // Nenhum texto traz número literal; o clínico traz o SLOT.
+      // ⛔ NENHUM texto de escalada traz telefone, nem literal nem em slot.
+      //
+      // Mudou em 21/12/2026: até então o `clinico` carregava
+      // `{telefone_medica}`, o contato profissional da Dra. Marina, para quem
+      // relatasse queixa fora do expediente. O Thiago trocou o destino por
+      // HOSPITAL — "emergências devem ser encaminhadas pro hospital HUT" — e
+      // escolheu SUBSTITUIR, não somar, depois de ver que isso tira o contato
+      // dela de quem está com dor às 21h.
+      //
+      // A consequência boa: sem slot nenhum, `_telefones_autorizados` ficou
+      // vazia, e lista vazia faz a guarda bloquear QUALQUER telefone. A
+      // política ficou mais apertada do que era, não mais frouxa.
       expect(/\d{4}[-\s]?\d{4}/.test(texto), nome).toBe(false);
-      expect(texto.includes('{telefone_medica}'), nome).toBe(
-        nome === 'clinico',
-      );
+      expect(texto.includes('{telefone_medica}'), nome).toBe(false);
     }
-    // O número do texto tem de ser o MESMO que a tabela autoriza — senão a
-    // própria guarda bloquearia a resposta.
-    // ⛔ O número NÃO está no repositório — ele é público. O template usa o
-    // slot e o valor vem da env `TELEFONE_MEDICA`. O que se cobra aqui é que
-    // os dois lados continuem concordando: slot no texto, marcador na lista.
-    expect(t._telefones_autorizados.dra_marina_profissional).toBe(
-      'env:TELEFONE_MEDICA',
+    // ⛔ E a autorização foi junto. Deixar o número autorizado sem nenhum texto
+    // que o use só afrouxaria a guarda sem servir a nada — o número passaria se
+    // o modelo o escrevesse, e o modelo não deveria escrever telefone nenhum.
+    const autorizados = Object.keys(t._telefones_autorizados).filter(
+      (k) => !k.startsWith('_'),
     );
-    expect(t.intencoes.clinico.textos[0]).toContain('{telefone_medica}');
+    expect(autorizados, 'telefone autorizado sem texto que o use').toEqual([]);
+
+    // ⛔ O destino de emergência tem de estar escrito em algum lugar, senão a
+    // substituição virou só remoção: paciente com dor às 21h ficaria sem o
+    // telefone dela E sem para onde ir.
+    expect(t.intencoes.clinico.textos[0]).toMatch(/HUT/);
+    expect(t.intencoes.clinico.textos[0]).toMatch(/emerg[êe]ncia/i);
     // E que nenhum número literal tenha voltado para os TEXTOS. (O JSON
     // inteiro não serve: os comentários em prosa citam datas, e varrer tudo
     // dava falso positivo — foi o que aconteceu na primeira versão.)
@@ -158,7 +171,11 @@ describe('a DM observada respeita o horário', () => {
     const corpo = canal.slice(inicio);
     const ate = corpo.slice(0, corpo.indexOf('\n  private ', 10));
     expect(ate).toContain('wantsSoForaDoExpediente');
-    expect(ate).toContain('dentroDoExpediente');
+    // ⚠️ Em 21/12/2026 a trava virou JANELA POSITIVA: o complemento do
+    // expediente dava 113h/semana (madrugada, domingo e sábado inteiros)
+    // contra as 24h pedidas. As duas portas têm de consultar a mesma função
+    // nova — e este teste existe porque trancar só uma já aconteceu.
+    expect(ate).toContain('janelaDaLara');
   });
 
   it('e o laço de mensagens continua com a dele', async () => {
@@ -169,7 +186,9 @@ describe('a DM observada respeita o horário', () => {
       'utf-8',
     );
     const f = idx.slice(idx.indexOf('function expedienteSegura'));
-    expect(f.slice(0, f.indexOf('\n}'))).toContain('wantsSoForaDoExpediente');
+    const corpo = f.slice(0, f.indexOf('\n}'));
+    expect(corpo).toContain('wantsSoForaDoExpediente');
+    expect(corpo).toContain('janelaDaLara');
   });
 });
 

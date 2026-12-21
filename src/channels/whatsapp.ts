@@ -80,7 +80,7 @@ const PAIRING_NUMBER =
   '558681512111';
 import { getLastGroupSync, setLastGroupSync, updateChatName } from '../db.js';
 import { primeiraVez } from '../janela-de-ids.js';
-import { dentroDoExpediente, wantsSoForaDoExpediente } from '../expediente.js';
+import { janelaDaLara, wantsSoForaDoExpediente } from '../expediente.js';
 import { logger } from '../logger.js';
 import { PrimeiroOpen } from '../primeiro-open.js';
 import { VigiaDeDescriptografia } from '../vigia-descriptografia.js';
@@ -869,7 +869,11 @@ export class WhatsAppChannel implements Channel {
     //
     // Nada chegou a paciente — a retenção é outra camada e segurou — mas o
     // grupo de revisão encheu de resposta que não deveria existir.
-    if (wantsSoForaDoExpediente(folder) && dentroDoExpediente()) return;
+    // ⚠️ A MESMA trava da porta do `index.ts`, e tem de ser a mesma função:
+    // trancar só uma porta já aconteceu aqui (10/12/2026, a Lara respondendo
+    // às 11h55 com a trava posta só no laço). `lara-so-de-noite.test.ts` cobra
+    // que as duas consultem `janelaDaLara`.
+    if (wantsSoForaDoExpediente(folder) && !janelaDaLara()) return;
     // ⛔ SÓ mensagem NOVA. "Só queria para mensagens novas, tanto de pacientes
     // antigos quanto de novos" (Thiago, 19/10/2026).
     //

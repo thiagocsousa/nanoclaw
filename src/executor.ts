@@ -74,6 +74,7 @@ import { resolveDiaPedido } from './dia-pedido.js';
 import { contextoDoRetorno } from './retorno-contexto.js';
 import { emObservacao } from './revisao-humana.js';
 import { dataLocal } from './expediente.js';
+import { campanhaDaAbertura } from './campanhas.js';
 import {
   duasOpcoes,
   VOCABULARIO_REFRATIVO,
@@ -850,6 +851,39 @@ async function executaTurno(
       c.intencao = alvo;
       c.confianca = 1;
     }
+  }
+
+  // A CAMPANHA de onde o paciente veio, pela frase pré-preenchida.
+  //
+  // ⛔ Fica ANTES de `necessidadeMencionada` de propósito: a frase da campanha
+  // de catarata ("independência dos óculos") não casa com nenhum vocabulário de
+  // necessidade, então sem isto ela chegaria aqui vazia e o lead iria para a
+  // fila de ROTINA, sem o desconto de plano não atendido. Medido em 21/12/2026
+  // — ver `campanhas.ts`.
+  //
+  // ⚠️ `jaSabe ||` pela mesma razão do menu logo acima: a frase de abertura é o
+  // que a pessoa clicou, não necessariamente o que ela quer depois de falar.
+  // Quem chegou pela campanha de catarata e disse "na verdade é pro meu filho,
+  // miopia" tem miopia, não catarata.
+  const campanha = campanhaDaAbertura(perguntaDoPaciente);
+  if (campanha) {
+    const jaSabeCampanha = comLembrados(
+      groupFolder,
+      chatJid,
+      c.slots,
+    ).necessidade;
+    logger.info(
+      {
+        groupFolder,
+        campanha: campanha.rotulo,
+        jaSabe: !!jaSabeCampanha?.trim(),
+      },
+      'executor: abertura veio de campanha',
+    );
+    c.slots = {
+      ...c.slots,
+      necessidade: jaSabeCampanha?.trim() || campanha.necessidade,
+    };
   }
 
   // Lê a memória, não só o slot do turno: senão uma menção nova a cirurgia

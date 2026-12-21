@@ -925,6 +925,35 @@ export function inspecionaSaida(
     });
   }
 
+  // 18. BLOCK: slot não preenchido sobrevivendo até o paciente
+  //
+  // ⛔ SEGUNDA VEZ que isto acontece, e a primeira chegou a paciente real.
+  //
+  // Em 11/12/2026 duas pacientes receberam "mande uma mensagem direto para ela:
+  // **" porque `TELEFONE_MEDICA` não estava em `FORWARDED_ENV_VARS` — o slot
+  // existia, o valor não. Em 21/12/2026 o `renderiza` devolvia o texto de
+  // escalada SEM passar pelo `preenche`, e o `{quando_responde}` novo teria
+  // saído literal no caminho mais usado que a Lara tem.
+  //
+  // Os dois consertos foram no lugar que falhou. Esta regra é a ÚLTIMA PORTA:
+  // não importa qual caminho de render esqueceu de preencher, chave literal não
+  // sai daqui. Era o que faltava nas duas vezes.
+  //
+  // `block` e não `flag` de propósito: a escalada acontece de qualquer jeito —
+  // o humano recebe a conversa — então não mandar nada é estritamente melhor que
+  // mandar um template quebrado. Silêncio o paciente perdoa; "{quando_responde}"
+  // ele mostra pra recepção.
+  const slotCru = texto.match(/\{\w+\}/);
+  if (slotCru) {
+    achados.push({
+      regra: 'slot_nao_preenchido',
+      nivel: 'block',
+      motivo:
+        'chave de template sobreviveu ao render e sairia literal ao paciente',
+      trecho: slotCru[0],
+    });
+  }
+
   // 17b. flag: listou os hospitais onde a cirurgia é feita
   RX_HOSPITAIS.lastIndex = 0; // regex global: zera entre chamadas
   const hospitais = new Set(
