@@ -181,7 +181,9 @@ A lista de avaliação é postada pelo PRÓPRIO script (wakeAgent:false) — voc
     prompt: `\
 O pipeline de NFS-e coletou os atendimentos particulares pendentes de emissão (dados no contexto como JSON: "pendentes", "sem_cpf", "janela").
 
-Siga as instruções da seção "Pipeline de NFS-e (emissão de notas)" do seu CLAUDE.md: apresente a lista NUMERADA para aprovação e aguarde a seleção.`,
+Siga as instruções da seção "Pipeline de NFS-e (emissão de notas)" do seu CLAUDE.md: apresente a lista NUMERADA para aprovação e aguarde a seleção.
+
+⚠️ Cada pendente traz \`pediu_nota\`. Quando for true, o PACIENTE pediu a nota em palavras no WhatsApp nos últimos 60 dias — marque essas linhas de forma visível (um 📄 antes do nome basta) e cite quantas são. É sinal de PRIORIDADE, não de autorização: quem escolhe o que emitir continua sendo quem responde. Quando nenhuma for true, não mencione o assunto.`,
   },
   {
     id: 'marina-agenda-amanha',

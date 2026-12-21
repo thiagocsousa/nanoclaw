@@ -11,7 +11,7 @@ Nada é emitido aqui. Credenciais da CNN via env CNN_CLIENT_ID/SECRET/CID.
 import json
 import os
 import sys
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nfse_coletar as nc  # noqa: E402
@@ -24,6 +24,107 @@ JANELA_DIAS = int(os.environ.get("NFSE_JANELA_DIAS", "45"))
 # Corte "daqui pra frente": só coleta pagamentos a partir desta data (YYYY-MM-DD).
 # Ignora o backlog. Se não setado, usa a janela móvel de JANELA_DIAS.
 NFSE_INICIO = os.environ.get("NFSE_INICIO")
+
+
+# ⛔ QUINTA CÓPIA da `chave`, de propósito — ver o docstring da de `crm_origem.py`
+# e `src/crm-chave-copias.test.ts`, que cobra que as cópias continuem idênticas.
+# Um módulo novo daria cinco definições onde havia quatro; o risco real não é a
+# cópia, é uma delas divergir.
+def chave(tel):
+    """55 + DDD + 8 últimos. Faz 12 e 13 dígitos do mesmo celular baterem.
+
+    ⚠️ Mesma chave do `lembrete_coletar.py`. Não "melhore" para comparar o
+    número inteiro: metade dos cadastros tem o 9º dígito e metade não, e
+    comparar string crua rachava a mesma pessoa em duas linhas.
+    """
+    d = "".join(c for c in str(tel or "") if c.isdigit())
+    if len(d) < 10:
+        return None
+    if not d.startswith("55"):
+        d = "55" + d
+    return "55" + d[2:4] + d[-8:]
+
+
+SLA = os.path.join(GROUP, "atendimento_sla.jsonl")
+# Quem PEDIU a nota, com a palavra. Calibrado nos dados reais em 21/12/2026.
+#
+# ⚠️ O formulário preenchido fica de FORA: ele é a resposta à pergunta da clínica,
+# não o pedido, e casaria em "nota" por acidente. Sem este corte, todo mundo que
+# mandou os dados viraria "pediu".
+#
+# ⚠️ Só `direction == "in"`. A calibração mostrou que quase toda menção a "nota
+# fiscal" no log é `out` — a clínica pedindo os dados e depois entregando a nota.
+# Contar aquilo marcaria como "pediu" justamente quem NÃO pediu.
+def _dentro_da_janela(ts, corte):
+    """ISO ou epoch, os dois. Falha ABERTA: data ilegível conta como recente.
+
+    ⚠️ Aberta de propósito, e agora com o tipo certo: a marca é sinal de
+    prioridade, não trava de emissão. Perder a marca de quem pediu custa menos
+    que barrar uma nota por causa de uma data mal gravada.
+    """
+    if ts is None:
+        return True
+    try:
+        if isinstance(ts, str) and "-" in ts:
+            return datetime.fromisoformat(ts.replace("Z", "+00:00")) >= corte
+        return datetime.fromtimestamp(int(ts), timezone.utc) >= corte
+    except Exception:
+        return True
+
+
+
+def quem_pediu_nota(dias=60):
+    """Chaves de telefone que pediram nota ou recibo, em palavras.
+
+    ⚠️ Janela larga (60 dias) de propósito: o pedido costuma vir DEPOIS do
+    atendimento, e a janela fiscal da coleta é de 45. Casar só dentro da janela
+    fiscal perderia quem pediu na semana seguinte.
+
+    ⚠️ Falha ABERTA, não fechada: sem o log, devolve conjunto vazio e o pipeline
+    segue sem a marca. É sinal de prioridade, não trava de emissão — e uma marca
+    ausente custa menos que uma emissão que não acontece.
+    """
+    import re
+    import unicodedata
+
+    pediu = re.compile(r"nota fiscal|\bnfe?\b|\bnota\b|recibo")
+    formulario = re.compile(r"informacoes para agendamento|nome completo:")
+    # ⛔ TEMPLATE COM PLACEHOLDER NÃO PREENCHIDO é robô, não gente. Sete das
+    # dez "pedidas" eram a mesma mensagem — "Olá {{1}}. A etapa registrada
+    # anteriormente foi concluída..." — de algum sistema de pesquisa, marcada
+    # como `in`. `{{` cru é a assinatura: pessoa nenhuma digita isso.
+    robo = re.compile(r"\{\{")
+    corte = datetime.now(timezone.utc) - timedelta(days=dias)
+    achados = set()
+    try:
+        with open(SLA, encoding="utf-8") as fh:
+            for linha in fh:
+                try:
+                    r = json.loads(linha)
+                except Exception:
+                    continue
+                if r.get("direction") != "in":
+                    continue
+                # ⛔ O `timestamp` daqui é STRING ISO, não epoch. A primeira
+                # versão fazia `int(ts)`, falhava sempre e caía no `except` —
+                # a janela NUNCA filtrou nada, e o fail-open que eu mesmo
+                # documentei escondeu o erro de tipo.
+                if not _dentro_da_janela(r.get("timestamp"), corte):
+                    continue
+                t = r.get("text") or ""
+                n = unicodedata.normalize("NFD", t)
+                n = "".join(c for c in n
+                            if unicodedata.category(c) != "Mn").lower()
+                if not pediu.search(n) or formulario.search(n):
+                    continue
+                if robo.search(t):
+                    continue
+                k = chave(r.get("phone") or (r.get("jid") or "").split("@")[0])
+                if k:
+                    achados.add(k)
+    except OSError:
+        return set()
+    return achados
 
 
 def _load_ids(path):
@@ -84,6 +185,8 @@ def main():
     with open(PENDING_FILE, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False)
 
+    # Quem pediu a nota com a palavra. Ver `quem_pediu_nota`.
+    pediram = quem_pediu_nota()
     # dados enxutos p/ o agente montar a mensagem de aprovação
     data = {
         "total": len(itens),
@@ -91,7 +194,11 @@ def main():
                        "valor": x["valor"], "tomador": x["tomador"].get("nome"),
                        "doc": x["tomador"].get("doc"),
                        "origem": x["tomador"].get("origem"),   # 'pagador' ou 'paciente'
-                       "tem_telefone": bool(x["tomador"].get("telefone"))}
+                       "tem_telefone": bool(x["tomador"].get("telefone")),
+                       # ⚠️ Booleano, nunca o número: o telefone fica DENTRO do
+                       # script, igual ao `tem_telefone` acima. O agente precisa
+                       # saber que pediu, não precisa do contato.
+                       "pediu_nota": chave(x["tomador"].get("telefone")) in pediram}
                       for x in itens],
         "sem_cpf": sem_cpf,
         "janela": [d0, d1],

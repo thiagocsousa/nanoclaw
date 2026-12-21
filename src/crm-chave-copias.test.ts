@@ -33,6 +33,10 @@ const COPIAS = [
   'crm_fila.py',
   'crm_sinais.py',
   'crm_origem.py',
+  // ⚠️ QUINTA, de 21/12/2026: o pipeline de NFS-e passou a marcar quem PEDIU a
+  // nota, e casar pedido com nota pendente é casar telefone — mesma função,
+  // mesmo motivo de sempre (metade dos cadastros tem o 9º dígito e metade não).
+  'nfse_coletar_pipeline.py',
 ];
 
 /** O corpo de `def chave(...)`, sem docstring nem comentário. */
