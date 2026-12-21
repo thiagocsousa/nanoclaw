@@ -172,6 +172,29 @@ def load_next_ndps():
         return int(os.environ.get("NFSE_DPS_INICIAL", "1"))
 
 
+def persiste_emitidas(emitidas):
+    """Grava o conjunto de `receita_id` já emitidos, de forma ATÔMICA.
+
+    ⛔ POR QUE ATÔMICA, e por que é chamada a cada item em vez de uma vez no fim.
+    Em 21/12/2026 uma nota foi emitida (nº 3548, DPS 71) e o registro NÃO:
+    `emitidas.add()` mexia só na memória e a gravação acontecia depois do PDF e
+    do agendamento da entrega. O `write_ipc_task` levantou PermissionError no
+    meio, o processo morreu, e a nota ficou emitida e INVISÍVEL ao controle —
+    reapareceria na lista do dia seguinte, convidando à duplicidade.
+
+    A ordem certa é: prefeitura confirmou → registra. PDF e entrega vêm depois, e
+    falha neles deixa no máximo um PDF faltando, que é recuperável à mão.
+
+    ⚠️ `tmp` + `replace` porque agora a gravação acontece N vezes em vez de uma:
+    um crash no meio de um `write_text` direto deixaria o arquivo truncado, e aí
+    o estrago seria maior que o problema original — perderíamos as 95 anteriores,
+    não uma.
+    """
+    tmp = Path(str(EMITIDAS_FILE) + ".tmp")
+    tmp.write_text(json.dumps(sorted(emitidas), ensure_ascii=False))
+    tmp.replace(EMITIDAS_FILE)
+
+
 def emitir_via_dps(escolhidos, pfx, pwd, chave_match):
     """Emite UMA DPS por item (o padrão nacional não tem lote) e devolve um
     resultado no mesmo formato do ABRASF, para o resto do pipeline não mudar.
@@ -363,7 +386,11 @@ def main():
             if str(x["receita_id"]) not in manuais_ids:
                 falhas.append(x["paciente"])
             continue
+        # ⛔ REGISTRA ANTES do PDF e da entrega. Ver `persiste_emitidas`: a nota
+        # já existe na prefeitura neste ponto, e tudo o que vem depois é
+        # recuperável — o registro ausente não é.
         emitidas.add(str(x["receita_id"]))
+        persiste_emitidas(emitidas)
         pdf_name = f"nota_{n['numero']}_{slug(x['tomador'].get('nome'))}.pdf"
         pdf_path = ATTACH_DIR / pdf_name
         chave = ""
@@ -434,7 +461,10 @@ def main():
             agendados += 1
         ok.append((x["paciente"], x["servico"], n["numero"], bool(tel)))
 
-    EMITIDAS_FILE.write_text(json.dumps(sorted(emitidas), ensure_ascii=False))
+    # Consolidação: a esta altura cada item já se gravou sozinho, logo isto é
+    # idempotente. Fica porque é barato e cobre qualquer caminho futuro que mexa
+    # no conjunto depois do laço.
+    persiste_emitidas(emitidas)
 
     # Nada alimenta mais a fila do DANFSE: a entrega é por link (ver acima).
     # O cron `marina-danfse` roda em fila vazia e não faz nada.
