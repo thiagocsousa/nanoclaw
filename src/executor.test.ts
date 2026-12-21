@@ -4079,7 +4079,12 @@ describe('rotina com 55+ vira suspeita de catarata', () => {
     esqueceSlots(PASTA, JID);
     buscou.length = 0;
     vagasFalsas = [
-      { data: '2027-01-15', dia_semana: 'sexta', inicio: '09:20', fim: '09:40' },
+      {
+        data: '2027-01-15',
+        dia_semana: 'sexta',
+        inicio: '09:20',
+        fim: '09:40',
+      },
     ];
   };
 

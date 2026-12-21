@@ -25,10 +25,7 @@ const SCRIPT = fs.readFileSync(
   'utf-8',
 );
 const CNN = fs.readFileSync(
-  path.join(
-    process.cwd(),
-    'groups/whatsapp_atendimento-teste/scripts/cnn.py',
-  ),
+  path.join(process.cwd(), 'groups/whatsapp_atendimento-teste/scripts/cnn.py'),
   'utf-8',
 );
 
@@ -49,7 +46,14 @@ describe('os três planos da catarata', () => {
   // ⛔ Plano fora dos três não entra na janela: ele não cobre a cirurgia, então
   // não há autorização para esperar.
   it('e recusa o resto', () => {
-    for (const c of ['Bradesco', 'Amil', 'SulAmérica', 'particular', '', undefined])
+    for (const c of [
+      'Bradesco',
+      'Amil',
+      'SulAmérica',
+      'particular',
+      '',
+      undefined,
+    ])
       expect(planoComCotaDeCatarata(c), String(c)).toBe(false);
   });
 
@@ -103,8 +107,12 @@ describe('a aritmética do script', () => {
       /"catarata-plano":\s*\{CONVENIO_UNIMED,\s*CONVENIO_IASPI,\s*CONVENIO_IPMT\}/,
     );
     // E o contador tem de ser por convênio, não um inteiro de Unimed.
-    expect(SCRIPT).toContain('por_convenio[idc] = por_convenio.get(idc, 0) + 1');
-    expect(SCRIPT).toContain('n_cota = sum(por_conv.get(i, 0) for i in ids_cota)');
+    expect(SCRIPT).toContain(
+      'por_convenio[idc] = por_convenio.get(idc, 0) + 1',
+    );
+    expect(SCRIPT).toContain(
+      'n_cota = sum(por_conv.get(i, 0) for i in ids_cota)',
+    );
   });
 
   // ⚠️ Refrativa NÃO entrou na janela: `unimed-cirurgia` segue sem cota. O plano

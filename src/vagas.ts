@@ -28,11 +28,7 @@
  * quando não consegue ler a agenda: "NÃO ofereça horário, escale".
  */
 
-import {
-  ehUnimed,
-  planoComCotaDeCatarata,
-  temPlano,
-} from './convenio.js';
+import { ehUnimed, planoComCotaDeCatarata, temPlano } from './convenio.js';
 import fs from 'fs';
 import path from 'path';
 
