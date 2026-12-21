@@ -89,7 +89,9 @@ def main():
             if not rot:
                 continue
             # Checagens nomeadas (@regra) são código, não regex de texto.
-            esp = [r for r in t.get("esperado") or [] if not r.startswith("@")]
+            # `exige` entra junto: é a mesma asserção, só que dura.
+            esp = [r for r in (t.get("esperado") or []) + (t.get("exige") or [])
+                   if not r.startswith("@")]
             pro = [r for r in t.get("proibido") or [] if not r.startswith("@")]
             a = acao(rot)
             pede_escala = pede_frase_de_escala(esp)
@@ -102,7 +104,25 @@ def main():
                 achados.append((c["id"], rot, "FRASE SEM ESCALA",
                                 "`esperado` pede 'Só um instante' e o rótulo age '%s'" % a))
             # O texto aprovado do rótulo viola uma proibição do próprio cenário?
-            for rx in pro:
+            #
+            # ⛔ SALTA QUANDO O TURNO DECLARA INTERCEPTAÇÃO, pela mesma razão do
+            # bloco de baixo e na mesma data (21/12/2026). Se o `esperado`/`exige`
+            # do turno casa com a fala de uma intenção `so_do_host`, o cenário
+            # está dizendo que quem responde ali é o HOST, não o rótulo — e aí o
+            # texto do rótulo não é o que sai, então compará-lo com a proibição
+            # mede a coisa errada.
+            #
+            # O caso concreto: CT01/CT02 proíbem a HORA no turno em que a Lara
+            # pergunta da cirurgia anterior. O rótulo é `horario_oferta`, cujo
+            # texto traz hora de propósito. A proibição é certa — ofertar antes de
+            # perguntar obrigaria a desdizer — e era o conferidor que não
+            # modelava o gate.
+            esperados = esp + [r for r in t.get("exige") or []
+                               if not r.startswith("@")]
+            intercepta = any(
+                re.search(rx, x, re.I) for rx in esperados for x in do_host
+            )
+            for rx in [] if intercepta else pro:
                 for txt in textos:
                     if re.search(rx, txt, re.I):
                         achados.append((c["id"], rot, "TEXTO PROIBIDO",

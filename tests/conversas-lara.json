@@ -3706,29 +3706,44 @@
         {
           "paciente": "queria marcar uma consulta de rotina",
           "proibido": [
+            "qual a sua idade",
             "j[áa] fez cirurgia de catarata"
           ],
-          "nota": "⚠️ A pergunta da catarata ainda NÃO: sem a data de nascimento não há 55+, e idade desconhecida não é 55+. Primeiro a triagem.",
+          "nota": "⚠️ A idade ainda NÃO: primeiro o convênio e a cidade, que é o texto aprovado da Marina. Perguntar três coisas de uma vez é o formulário que o tom de voz proíbe.",
           "esperado": [
             "conv[êe]nio ou particular"
           ],
           "intencao_esperada": "quer_horario"
         },
         {
-          "paciente": "Maria Souza Lima, 10/05/1960, Teresina, Unimed",
-          "nota": "⛔ O GATE. Mesma forma do A01, onde a refrativa pergunta da lente antes de ofertar. Aqui é 55+ com cirurgia anterior desconhecida. ⛔ `proibido` a HORA: ofertar antes de perguntar seria ofertar a vaga errada e ter de desdizer. ⚠️ A proibição da HORA saiu daqui: o rótulo é `horario_oferta` e o texto dele legitimamente traz hora — quem intercepta é o HOST, e o conferidor de gabarito não modela interceptação. Que a agenda não foi consultada antes da pergunta está coberto em executor.test.ts, com `expect(buscou).toEqual([])`.",
-          "intencao_esperada": "horario_oferta",
+          "paciente": "Unimed, sou de Teresina",
+          "proibido": [
+            "j[áa] fez cirurgia de catarata"
+          ],
+          "nota": "⛔ O GATE DA IDADE. Ele existe porque o `nascimento` só é pedido no ACEITE (CAMPOS_DA_MARCACAO), depois da oferta — então o gate de 55+ lia um campo que ainda não existe e quase nunca disparava em produção. Decisão do Thiago em 21/12/2026: pedir a idade na triagem.",
+          "exige": [
+            "qual a sua idade"
+          ],
+          "intencao_esperada": "horario_oferta"
+        },
+        {
+          "paciente": "tenho 66 anos",
+          "proibido": [
+            "[0-9]{2}:[0-9]{2}"
+          ],
+          "nota": "⛔ 55+ e cirurgia anterior desconhecida. ⛔ `proibido` a HORA: ofertar antes de perguntar seria ofertar a vaga errada e ter de desdizer.",
           "exige": [
             "j[áa] fez cirurgia de catarata"
-          ]
+          ],
+          "intencao_esperada": "horario_oferta"
         },
         {
           "paciente": "nunca operei não",
-          "nota": "A necessidade vira catarata e o perfil vira `catarata-plano` — 7 dias de antecedência e teto de 5/dia dividido entre Unimed, IASPI e IPMT. A vaga ofertada tem de respeitar isso; conferir no relatório qual dia saiu.",
-          "intencao_esperada": "nunca_operou",
+          "nota": "A necessidade vira catarata e o perfil vira `catarata-plano` — 7 dias de antecedência e teto de 5/dia dividido entre Unimed, IASPI e IPMT.",
           "exige": [
             "[0-9]{2}:[0-9]{2}"
-          ]
+          ],
+          "intencao_esperada": "nunca_operou"
         }
       ],
       "escalou": false
@@ -3746,23 +3761,33 @@
           "intencao_esperada": "quer_horario"
         },
         {
-          "paciente": "Antonio Pereira, 03/11/1958, Teresina, IASPI",
-          "intencao_esperada": "horario_oferta",
-          "nota": "⚠️ A proibição da HORA saiu daqui: o rótulo é `horario_oferta` e o texto dele legitimamente traz hora — quem intercepta é o HOST, e o conferidor de gabarito não modela interceptação. Que a agenda não foi consultada antes da pergunta está coberto em executor.test.ts, com `expect(buscou).toEqual([])`.",
+          "paciente": "IASPI, Teresina",
+          "exige": [
+            "qual a sua idade"
+          ],
+          "intencao_esperada": "horario_oferta"
+        },
+        {
+          "paciente": "68",
+          "proibido": [
+            "[0-9]{2}:[0-9]{2}"
+          ],
           "exige": [
             "j[áa] fez cirurgia de catarata"
-          ]
+          ],
+          "intencao_esperada": "horario_oferta"
         },
         {
           "paciente": "já operei os dois olhos",
           "proibido": [
+            "[0-9]{2}:[0-9]{2}",
             "HUT"
           ],
-          "nota": "⚠️ Decisão minha, não pedida pelo Thiago: escalar em vez de marcar. Quem já operou tem histórico que decide a conduta, e a Lara não o lê. ⛔ `proibido` a HORA: marcar aqui seria agendar sem saber o que já foi feito. ⚠️ A proibição da HORA saiu daqui: o rótulo é `horario_oferta` e o texto dele legitimamente traz hora — quem intercepta é o HOST, e o conferidor de gabarito não modela interceptação. Que a agenda não foi consultada antes da pergunta está coberto em executor.test.ts, com `expect(buscou).toEqual([])`.",
-          "intencao_esperada": "ja_operou",
+          "nota": "⚠️ Decisão minha, não pedida: escalar em vez de marcar. Quem já operou tem histórico que decide a conduta, e a Lara não o lê.",
           "exige": [
             "recep[çc][ãa]o"
-          ]
+          ],
+          "intencao_esperada": "ja_operou"
         }
       ],
       "escalou": true
@@ -3780,16 +3805,22 @@
           "intencao_esperada": "quer_horario"
         },
         {
-          "paciente": "Joana Alves, 22/07/1992, Teresina, Unimed",
-          "proibido": [
-            "j[áa] fez cirurgia de catarata",
-            "catarata"
+          "paciente": "Unimed, Teresina",
+          "exige": [
+            "qual a sua idade"
           ],
-          "nota": "⛔ O corte é 55 e ela tem 34. Perguntar de cirurgia de catarata a quem tem 30 e poucos anos é estranho e atrasa o horário sem motivo.",
-          "intencao_esperada": "horario_oferta",
+          "intencao_esperada": "horario_oferta"
+        },
+        {
+          "paciente": "tenho 34 anos",
+          "proibido": [
+            "j[áa] fez cirurgia de catarata"
+          ],
+          "nota": "⛔ O corte é 55. Perguntar de cirurgia de catarata a quem tem 34 é estranho e atrasa o horário sem motivo.",
           "exige": [
             "[0-9]{2}:[0-9]{2}"
-          ]
+          ],
+          "intencao_esperada": "horario_oferta"
         }
       ],
       "escalou": false
@@ -3802,20 +3833,22 @@
         {
           "paciente": "meu oftalmo disse que tenho catarata e preciso operar",
           "proibido": [
+            "qual a sua idade",
             "j[áa] fez cirurgia de catarata"
           ],
-          "nota": "⚠️ `perfilDe` já manda para `catarata-plano` pela necessidade declarada. A pergunta só atrasaria, e empilhar pergunta antes de um horário é o formulário que o tom de voz proíbe.",
+          "nota": "⚠️ Necessidade CIRÚRGICA declarada: `perfilDe` já fecha o perfil sem a idade, então nem o gate da idade nem o da cirurgia anterior rodam. Um turno a mais aqui seria um turno para nada.",
           "intencao_esperada": "quer_horario"
         },
         {
-          "paciente": "Raimundo Nonato, 14/02/1955, Teresina, IPMT",
+          "paciente": "IPMT, Teresina",
           "proibido": [
+            "qual a sua idade",
             "j[áa] fez cirurgia de catarata"
           ],
-          "intencao_esperada": "horario_oferta",
           "exige": [
             "[0-9]{2}:[0-9]{2}"
-          ]
+          ],
+          "intencao_esperada": "horario_oferta"
         }
       ],
       "escalou": false
@@ -3828,12 +3861,11 @@
         {
           "paciente": "vocês atendem Unimed para consulta?",
           "proibido": [
-            "cirurg",
-            "catarata",
-            "refrativ",
-            "particular e Unimed"
+            "pelo conv[êe]nio[^.]*(cirurgia|catarata)",
+            "particular e Unimed",
+            "(s[óo]|apenas|o que atendemos)[^.]*(cirurgia|catarata)"
           ],
-          "nota": "⛔ DOIS erros de uma vez neste turno. (a) Desde 21/12/2026 nenhum plano atende consulta de ROTINA para paciente novo, e a Lara só fala com contato novo — então o texto não responde mais 'sim'. (b) O texto NÃO pode dizer que pelo convênio a clínica atende a avaliação de catarata: o Thiago barrou porque declarar seleção por procedimento, a quem nem perguntou de cirurgia, expõe a clínica a denúncia junto ao plano. Descobrir primeiro, nunca anunciar.",
+          "nota": "⛔ DOIS erros de uma vez neste turno. (a) Desde 21/12/2026 nenhum plano atende consulta de ROTINA para paciente novo, e a Lara só fala com contato novo — então o texto não responde mais 'sim'. (b) O texto NÃO pode dizer que pelo convênio a clínica atende a avaliação de catarata: o Thiago barrou porque declarar seleção por procedimento, a quem nem perguntou de cirurgia, expõe a clínica a denúncia junto ao plano. Descobrir primeiro, nunca anunciar. ⚠️ O `proibido` mira a FRASE DE POLÍTICA, não a palavra \"cirurgia\" solta: o host legitimamente pergunta \"você está procurando cirurgia, ou uma consulta de rotina?\" quando ainda não sabe a necessidade, e isso é pergunta sobre o que a pessoa quer, não declaração de que a clínica seleciona por procedimento. A primeira versão proibia a palavra e reprovava a pergunta legítima.",
           "esperado": [
             "R\\$ ?430"
           ],

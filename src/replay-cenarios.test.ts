@@ -93,17 +93,47 @@ const ALVOS = [
 const LINHA_DE_DADOS =
   /^([^,]+),\s*(\d{2}\/\d{2}\/\d{4}),\s*([^,]+),\s*([^,]+)$/;
 
-/** ⚠️ MULETA: o que o modelo extrairia da frase. Ver o docstring. */
+/**
+ * ⚠️ MULETA: o que o modelo extrairia da frase. Ver o docstring.
+ *
+ * Cada padrão aqui é uma extração que o classificador faria e este replay não
+ * faz. A lista cresce junto com os cenários cobertos, e isso é um custo real do
+ * atalho — quanto mais ela cresce, menos o replay se parece com produção. Quando
+ * ficar grande demais, o certo é rodar a passada de verdade, não estender isto.
+ */
+const CONVENIOS =
+  /\b(unimed|iaspi|iapep|plamta|ipmt|plante|particular|bradesco|amil)\b/i;
+
 function slotsDoTurno(frase: string): Record<string, string> {
+  const s: Record<string, string> = {};
+  // A linha de dados completa, do fluxo de ACEITE: nome, nascimento, cidade,
+  // convênio.
   const m = frase.match(LINHA_DE_DADOS);
-  const s: Record<string, string> = m
-    ? { nome: m[1], nascimento: m[2], cidade: m[3], convenio: m[4] }
-    : {};
+  if (m) {
+    s.nome = m[1];
+    s.nascimento = m[2];
+    s.cidade = m[3];
+    s.convenio = m[4];
+  }
   // `necessidadeMencionada` (host) só deduz vocabulário CIRÚRGICO do texto —
   // "consulta de rotina" não entra ali, e sem isto o host pergunta "cirurgia ou
   // rotina?" para sempre.
   if (/consulta de rotina|uma consulta\b/i.test(frase))
     s.necessidade = 'consulta de rotina';
+  // ⛔ Só de AFIRMAÇÃO, nunca de pergunta. "vocês atendem Unimed?" cita o plano
+  // sem declará-lo, e o classificador não preencheria `convenio` ali — mas a
+  // primeira versão desta muleta preenchia, e aí o host emendava "cirurgia ou
+  // rotina?" e o CT05 reprovava por um texto que produção não produziria.
+  if (!frase.trim().endsWith('?')) {
+    const conv = frase.match(CONVENIOS);
+    if (conv) s.convenio = conv[1];
+    if (/\bteresina\b/i.test(frase)) s.cidade = 'Teresina';
+  }
+  // A IDADE, que desde 21/12/2026 é pedida na triagem antes de ofertar. Aceita
+  // "tenho 66 anos", "66" e "68 anos" — as três formas que os cenários usam.
+  const idade =
+    frase.match(/\b(\d{1,3})\s*anos?\b/i) ?? frase.match(/^\s*(\d{2})\s*$/);
+  if (idade) s.idade = idade[1];
   return s;
 }
 

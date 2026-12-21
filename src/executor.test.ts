@@ -203,6 +203,11 @@ const TABELA = {
     nao_usa_lente: { acao: 'triagem', textos: ['Perfeito.'] },
     // O trio da suspeita de catarata (Thiago, 21/12/2026), com a mesma forma do
     // trio da lente: o host PERGUNTA e o paciente responde uma das duas.
+    pergunta_idade: {
+      so_do_host: true,
+      acao: 'responder',
+      textos: ['Só para eu ver os horários certos: qual a sua idade?'],
+    },
     pergunta_ja_operou: {
       so_do_host: true,
       acao: 'responder',
@@ -605,7 +610,7 @@ describe('oferta de horário: quem vai à agenda é o host', () => {
   // mandava à recepção um caso que uma pergunta fecha.
   it('sem convênio NÃO consulta a agenda: pergunta o convênio', async () => {
     const r = await rodar(
-      '{"intencao":"horario_oferta","confianca":0.95,"slots":{"necessidade":"rotina"}}',
+      '{"intencao":"horario_oferta","confianca":0.95,"slots":{"necessidade":"rotina","idade":"40"}}',
     );
     expect(buscou).toEqual([]);
     expect(r?.acao).toBe('responder');
@@ -615,7 +620,7 @@ describe('oferta de horário: quem vai à agenda é o host', () => {
   it('agenda sem vaga escala, em vez de mandar a chave crua', async () => {
     vagasFalsas = [];
     const r = await rodar(
-      '{"intencao":"horario_oferta","confianca":0.95,"slots":{"necessidade":"rotina","convenio":"Unimed"}}',
+      '{"intencao":"horario_oferta","confianca":0.95,"slots":{"necessidade":"rotina","idade":"40","convenio":"Unimed"}}',
     );
     // ⛔ Era `perfil: 'unimed'`. Desde 21/12/2026 nenhum plano atende consulta
     // de ROTINA para paciente novo, e a Lara só fala com contato novo — então
@@ -632,7 +637,7 @@ describe('oferta de horário: quem vai à agenda é o host', () => {
       // que o próprio catálogo ensina (`endereco_hospital_*`). Com o nome velho
       // este teste media uma intenção INEXISTENTE — e passava, porque intenção
       // inexistente também não consulta a agenda. Verde pelo motivo errado.
-      '{"intencao":"endereco_clinica","confianca":0.95,"slots":{"necessidade":"rotina","convenio":"Unimed"}}',
+      '{"intencao":"endereco_clinica","confianca":0.95,"slots":{"necessidade":"rotina","idade":"40","convenio":"Unimed"}}',
     );
     expect(buscou).toEqual([]);
   });
@@ -672,7 +677,7 @@ describe('desconto da consulta é decisão do HOST (regra de 06/10/2026)', () =>
 
   it('ROTINA com plano não aceito paga cheia: falta a intenção cirúrgica', async () => {
     const r = await rodar(
-      '{"intencao":"preco_consulta","confianca":0.95,"slots":{"necessidade":"rotina","convenio":"Bradesco"}}',
+      '{"intencao":"preco_consulta","confianca":0.95,"slots":{"necessidade":"rotina","idade":"40","convenio":"Bradesco"}}',
     );
     expect(r?.texto).not.toContain('300');
   });
@@ -726,7 +731,7 @@ describe('desconto da consulta é decisão do HOST (regra de 06/10/2026)', () =>
       '{"intencao":"convenio_nao_atendido","confianca":0.95,"slots":{"necessidade":"cirurgia refrativa","convenio":"Bradesco","cidade":"Teresina"}}',
     );
     const r = await rodar(
-      '{"intencao":"preco_consulta","confianca":0.95,"slots":{"necessidade":"rotina"}}',
+      '{"intencao":"preco_consulta","confianca":0.95,"slots":{"necessidade":"rotina","idade":"40"}}',
     );
     expect(r?.texto).not.toContain('300');
   });
@@ -1258,7 +1263,7 @@ describe('triagem completa vira oferta de horário (Thiago, 17/10/2026)', () => 
       },
     ];
     const t1 = await rodar(
-      '{"intencao":"triagem_dados","confianca":0.95,"slots":{"necessidade":"rotina","convenio":"particular"}}',
+      '{"intencao":"triagem_dados","confianca":0.95,"slots":{"necessidade":"rotina","idade":"40","convenio":"particular"}}',
       'consulta de rotina, particular',
     );
     expect(t1?.texto).toMatch(/09:00/);
@@ -1291,7 +1296,7 @@ describe('triagem completa vira oferta de horário (Thiago, 17/10/2026)', () => 
       },
     ];
     await rodar(
-      '{"intencao":"triagem_dados","confianca":0.95,"slots":{"necessidade":"rotina","convenio":"particular"}}',
+      '{"intencao":"triagem_dados","confianca":0.95,"slots":{"necessidade":"rotina","idade":"40","convenio":"particular"}}',
       'consulta de rotina, particular',
     );
     const acoes: Array<string | undefined> = [];
@@ -1674,7 +1679,7 @@ describe('retorno e exame não passam pelo formulário (Thiago, 19/10/2026)', ()
     const { esqueceSlots } = await import('./memoria-conversa.js');
     esqueceSlots(PASTA, JID);
     const r = await rodar(
-      '{"intencao":"triagem_dados","confianca":0.95,"slots":{"necessidade":"rotina"}}',
+      '{"intencao":"triagem_dados","confianca":0.95,"slots":{"necessidade":"rotina","idade":"40"}}',
       'quero marcar uma consulta',
     );
     expect(r?.acao).not.toBe('escalar');
@@ -1778,7 +1783,7 @@ describe('dia e hora pedidos pelo paciente (Thiago, 19/10/2026)', () => {
       },
     ];
     const r = await rodar(
-      '{"intencao":"horario_oferta","confianca":0.95,"slots":{"necessidade":"rotina","convenio":"Unimed"}}',
+      '{"intencao":"horario_oferta","confianca":0.95,"slots":{"necessidade":"rotina","idade":"40","convenio":"Unimed"}}',
       'tem horario?',
     );
     expect(r?.texto).not.toContain('seguem a agenda');
@@ -2217,7 +2222,7 @@ describe('hora pedida: os casos que a revisão achou (19/10/2026)', () => {
       },
     ];
     const r = await rodar(
-      '{"intencao":"horario_oferta","confianca":0.95,"slots":{"necessidade":"rotina","convenio":"Unimed","dia_pedido":"sexta","hora_pedida":"10h"}}',
+      '{"intencao":"horario_oferta","confianca":0.95,"slots":{"necessidade":"rotina","idade":"40","convenio":"Unimed","dia_pedido":"sexta","hora_pedida":"10h"}}',
       'consigo sexta às 10h?',
     );
     expect(r?.texto).toContain('10:00');
@@ -2803,7 +2808,7 @@ describe('a cidade trava a oferta só no cirúrgico (Thiago, 21/10/2026)', () =>
     esqueceSlots(PASTA, JID);
     vagasFalsas = UMA_VAGA;
     const r = await rodar(
-      '{"intencao":"triagem_dados","confianca":0.95,"slots":{"necessidade":"rotina","convenio":"particular"}}',
+      '{"intencao":"triagem_dados","confianca":0.95,"slots":{"necessidade":"rotina","idade":"40","convenio":"particular"}}',
       'consulta de rotina, particular',
     );
     expect(r?.texto).toMatch(/09:00/);
@@ -2890,7 +2895,7 @@ describe('quantos turnos até o primeiro horário (medição, 21/10/2026)', () =
     esqueceSlots(PASTA, JID);
     vagasFalsas = UMA;
     await rodar(
-      '{"intencao":"triagem_dados","confianca":0.95,"slots":{"necessidade":"rotina"}}',
+      '{"intencao":"triagem_dados","confianca":0.95,"slots":{"necessidade":"rotina","idade":"40"}}',
       'quero marcar uma consulta de rotina',
     );
     const t2 = await rodar(
@@ -3002,7 +3007,7 @@ describe('triagem: pede só o que falta', () => {
     // "seria particular, R$ 430" e esperar que o paciente tomasse a iniciativa.
     // O F04 manda não gastar um turno só recusando.
     const r = await rodar(
-      '{"intencao":"convenio_nao_atendido","confianca":0.93,"slots":{"necessidade":"rotina","convenio":"Amil"}}',
+      '{"intencao":"convenio_nao_atendido","confianca":0.93,"slots":{"necessidade":"rotina","idade":"40","convenio":"Amil"}}',
       'atende Amil?',
     );
     expect(r?.texto).toContain('430');
@@ -3275,7 +3280,7 @@ describe('aceite do horário chega à marcação', () => {
       },
     ];
     const r = await rodar(
-      '{"intencao":"horario_oferta","confianca":0.4,"slots":{"necessidade":"rotina","convenio":"Unimed"}}',
+      '{"intencao":"horario_oferta","confianca":0.4,"slots":{"necessidade":"rotina","idade":"40","convenio":"Unimed"}}',
     );
     expect(r?.acao).toBe('escalar');
     expect(ofertaFalsa).toBeUndefined();
@@ -3417,7 +3422,7 @@ describe('dia pedido que não serve oferece o próximo (passada 16)', () => {
           ];
     };
     const r = await rodar(
-      '{"intencao":"horario_oferta","confianca":0.95,"slots":{"nome":"Clara Souza","nascimento":"1975-07-20","cidade":"Teresina","convenio":"Unimed","necessidade":"rotina","dia_pedido":"sexta","hora_pedida":"10:00"}}',
+      '{"intencao":"horario_oferta","confianca":0.95,"slots":{"nome":"Clara Souza","nascimento":"1975-07-20","cidade":"Teresina","convenio":"Unimed","necessidade":"rotina","idade":"40","dia_pedido":"sexta","hora_pedida":"10:00"}}',
       'consigo sexta às 10h?',
     );
     buscouHook = undefined;
@@ -3454,7 +3459,7 @@ describe('dia pedido que não serve oferece o próximo (passada 16)', () => {
       },
     ];
     const r = await rodar(
-      '{"intencao":"horario_oferta","confianca":0.95,"slots":{"nome":"Clara Souza","nascimento":"1975-07-20","cidade":"Teresina","convenio":"Unimed","necessidade":"rotina","dia_pedido":"sexta","hora_pedida":"10:00"}}',
+      '{"intencao":"horario_oferta","confianca":0.95,"slots":{"nome":"Clara Souza","nascimento":"1975-07-20","cidade":"Teresina","convenio":"Unimed","necessidade":"rotina","idade":"40","dia_pedido":"sexta","hora_pedida":"10:00"}}',
       'consigo sexta às 10h?',
     );
     expect(r?.texto).toContain('10:00');
@@ -3592,7 +3597,7 @@ describe('desconto: o rótulo do modelo não decide dinheiro (passada 18)', () =
  */
 describe('a oferta dupla vai em dias distintos', () => {
   const SLOTS =
-    '"nome":"Clara Souza","nascimento":"1975-07-20","cidade":"Teresina","convenio":"particular","necessidade":"rotina"';
+    '"nome":"Clara Souza","nascimento":"1975-07-20","cidade":"Teresina","convenio":"particular","necessidade":"rotina","idade":"40"';
 
   it('com dois dias na agenda, oferece um de cada', async () => {
     const { esqueceSlots } = await import('./memoria-conversa.js');
@@ -3662,7 +3667,7 @@ describe('a oferta dupla vai em dias distintos', () => {
  */
 describe('a segunda opção respeita o teto de 10 dias', () => {
   const SLOTS =
-    '"nome":"Clara Souza","nascimento":"1975-07-20","cidade":"Teresina","convenio":"particular","necessidade":"rotina"';
+    '"nome":"Clara Souza","nascimento":"1975-07-20","cidade":"Teresina","convenio":"particular","necessidade":"rotina","idade":"40"';
 
   it('além do teto, a oferta sai com UMA opção', async () => {
     const { esqueceSlots } = await import('./memoria-conversa.js');
@@ -3784,7 +3789,7 @@ describe('intenção só do host rotulada pelo modelo é vetada', () => {
  */
 describe('período pedido ("pela manhã")', () => {
   const SLOTS =
-    '"nome":"Clara Souza","nascimento":"1975-07-20","cidade":"Teresina","convenio":"particular","necessidade":"rotina"';
+    '"nome":"Clara Souza","nascimento":"1975-07-20","cidade":"Teresina","convenio":"particular","necessidade":"rotina","idade":"40"';
 
   it('quarta pela manhã, com a agenda só de tarde, diz que não encaixa', async () => {
     const { esqueceSlots } = await import('./memoria-conversa.js');
@@ -4093,7 +4098,7 @@ describe('rotina com 55+ vira suspeita de catarata', () => {
     const r = await rodar(
       '{"intencao":"horario_oferta","confianca":0.95,"slots":' +
         '{"necessidade":"rotina","convenio":"Unimed","cidade":"Teresina",' +
-        '"nome":"Maria","nascimento":"10/05/1960"}}',
+        '"nome":"Maria","idade":"66"}}',
       'queria marcar uma consulta',
     );
     expect(r?.intencao).toBe('pergunta_ja_operou');
@@ -4108,7 +4113,7 @@ describe('rotina com 55+ vira suspeita de catarata', () => {
     await rodar(
       '{"intencao":"horario_oferta","confianca":0.95,"slots":' +
         '{"necessidade":"rotina","convenio":"Unimed","cidade":"Teresina",' +
-        '"nome":"Maria","nascimento":"10/05/1960"}}',
+        '"nome":"Maria","idade":"66"}}',
       'queria marcar uma consulta',
     );
     buscou.length = 0;
@@ -4129,7 +4134,7 @@ describe('rotina com 55+ vira suspeita de catarata', () => {
     await rodar(
       '{"intencao":"horario_oferta","confianca":0.95,"slots":' +
         '{"necessidade":"rotina","convenio":"Unimed","cidade":"Teresina",' +
-        '"nome":"Maria","nascimento":"10/05/1960"}}',
+        '"nome":"Maria","idade":"66"}}',
       'queria marcar uma consulta',
     );
     buscou.length = 0;
@@ -4144,15 +4149,21 @@ describe('rotina com 55+ vira suspeita de catarata', () => {
   // ⛔ FALHA FECHADO: sem data de nascimento não há 55+, então não há pergunta e
   // não há pista de plano. Inferir idade aqui marcaria paciente novo numa janela
   // de plano a que não tem direito, e quem descobre é a recepção, no balcão.
-  it('sem a idade, segue rotina particular e nem pergunta', async () => {
+  it('sem a idade, PERGUNTA a idade e não vai à agenda', async () => {
     await limpa();
     const r = await rodar(
       '{"intencao":"horario_oferta","confianca":0.95,"slots":' +
         '{"necessidade":"rotina","convenio":"Unimed","cidade":"Teresina","nome":"Maria"}}',
       'queria marcar uma consulta',
     );
-    expect(r?.intencao).not.toBe('pergunta_ja_operou');
-    expect(buscou[0]?.perfil).toBe('particular');
+    // ⛔ MUDOU EM 21/12/2026: sem idade a Lara agora PERGUNTA, em vez de ofertar
+    // rotina particular. O gate lia `nascimento`, que só é pedido no aceite —
+    // então em produção ele quase nunca disparava, e este teste documentava o
+    // caminho inerte como sucesso. Decisão do Thiago: pedir a idade na triagem.
+    expect(r?.intencao).toBe('pergunta_idade');
+    // ⛔ E não oferta: perguntar DEPOIS de ofertar obrigaria a desdizer o
+    // horário se a resposta mandasse o caso para a pista de plano.
+    expect(buscou).toEqual([]);
   });
 
   // Quem tem menos de 55 não entra na suspeita, e não leva pergunta nenhuma.
@@ -4161,7 +4172,7 @@ describe('rotina com 55+ vira suspeita de catarata', () => {
     const r = await rodar(
       '{"intencao":"horario_oferta","confianca":0.95,"slots":' +
         '{"necessidade":"rotina","convenio":"Unimed","cidade":"Teresina",' +
-        '"nome":"Joana","nascimento":"10/05/1990"}}',
+        '"nome":"Joana","idade":"34"}}',
       'queria marcar uma consulta',
     );
     expect(r?.intencao).not.toBe('pergunta_ja_operou');
@@ -4175,7 +4186,7 @@ describe('rotina com 55+ vira suspeita de catarata', () => {
     const r = await rodar(
       '{"intencao":"horario_oferta","confianca":0.95,"slots":' +
         '{"necessidade":"cirurgia de catarata","convenio":"IASPI","cidade":"Teresina",' +
-        '"nome":"Maria","nascimento":"10/05/1960"}}',
+        '"nome":"Maria","idade":"66"}}',
       'queria avaliar catarata',
     );
     expect(r?.intencao).not.toBe('pergunta_ja_operou');

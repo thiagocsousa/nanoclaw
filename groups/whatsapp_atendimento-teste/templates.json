@@ -753,6 +753,16 @@
         "Perfeito."
       ]
     },
+    "pergunta_idade": {
+      "bloco": "F02d",
+      "quando": "NUNCA rotular isto: quem pergunta é o host, quando o paciente pede consulta de ROTINA e a idade dele ainda não é conhecida. A resposta do paciente é um número e vai no slot `idade` — não há intenção própria para ela.",
+      "acao": "responder",
+      "fecho": false,
+      "so_do_host": true,
+      "textos": [
+        "Só para eu ver os horários certos: qual a sua idade?"
+      ]
+    },
     "pergunta_ja_operou": {
       "bloco": "F02d",
       "quando": "NUNCA rotular isto: quem pergunta é o host, quando o paciente pede consulta de ROTINA, tem 55 anos ou mais e ainda não se sabe se já operou catarata. O rótulo do paciente para a resposta é ja_operou ou nunca_operou.",

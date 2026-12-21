@@ -82,7 +82,7 @@ import { contextoDoRetorno } from './retorno-contexto.js';
 import { emObservacao } from './revisao-humana.js';
 import { dataLocal } from './expediente.js';
 import { campanhaDaAbertura } from './campanhas.js';
-import { temIdadeDeCatarata } from './idade.js';
+import { idadeDe, temIdadeDeCatarata } from './idade.js';
 import {
   duasOpcoes,
   VOCABULARIO_REFRATIVO,
@@ -1158,6 +1158,57 @@ async function executaTurno(
       return {
         texto: rl.texto,
         intencao: 'pergunta_lente',
+        acao: 'responder',
+      };
+    }
+  }
+
+  /**
+   * ⛔ PERGUNTA A IDADE, antes de qualquer oferta de ROTINA. (Thiago, 21/12/2026.)
+   *
+   * ## Por que isto existe, e por que não estava aqui ontem
+   *
+   * O gate de 55+ logo abaixo lê `nascimento` — que a triagem coleta, mas só no
+   * ACEITE: `CAMPOS_DA_MARCACAO` é `['nome', 'nascimento']`, e a decisão de
+   * 21/10/2026 ("oferta antes da coleta") tirou os dois do caminho pré-oferta de
+   * propósito. Como o gate roda ANTES de ofertar, ele lia um campo que ainda não
+   * existe: em produção ele praticamente nunca disparava. Os meus testes
+   * alimentavam `nascimento` no JSON de abertura — uma forma que a produção não
+   * produz —, então falhava fechado e parecia certo no CI.
+   *
+   * Decisão do Thiago depois de ver isso: *"pede a idade na triagem antes de
+   * ofertar"*.
+   *
+   * ⚠️ GATE PRÓPRIO, e não um campo a mais nos textos da triagem. Aquelas quatro
+   * frases (`pergunta_necessidade_convenio` e irmãs) são texto aprovado da
+   * Marina, servem o caminho CIRÚRGICO também, e os nomes já codificam qual par
+   * está faltando — acrescentar um quinto campo explodiria a combinatória e
+   * passaria a perguntar a idade a quem vai operar, onde ela não decide nada.
+   *
+   * ⚠️ SÓ NA ROTINA, pela mesma razão: na avaliação cirúrgica `perfilDe` já fecha
+   * o perfil sem a idade, e um turno a mais ali é um turno a mais para nada.
+   *
+   * ⚠️ A resposta é um NÚMERO e vai no slot `idade`, que desde hoje sobrevive ao
+   * turno (`lembraSlots`) — antes não sobrevivia, e a regra "o slot idade vence o
+   * nascimento" se invertia calada no turno seguinte.
+   */
+  if (
+    vaiAAgenda &&
+    !!perfilDaConversa &&
+    !soHumano(perfilDaConversa) &&
+    !necessidadeCirurgica(daConversa.necessidade) &&
+    idadeDe(daConversa.nascimento, daConversa.idade) === undefined &&
+    tabela.intencoes.pergunta_idade
+  ) {
+    const ri = renderiza(tabela, 'pergunta_idade', { confianca: 1, slots });
+    if (ri.texto && ri.intencao === 'pergunta_idade') {
+      logger.info(
+        { groupFolder },
+        'executor: rotina sem idade conhecida, perguntando',
+      );
+      return {
+        texto: ri.texto,
+        intencao: 'pergunta_idade',
         acao: 'responder',
       };
     }
