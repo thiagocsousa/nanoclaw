@@ -493,7 +493,13 @@ def main():
             ids_cota = CONVENIOS_DA_COTA.get(a.perfil, {CONVENIO_UNIMED})
             n_cota = sum(por_conv.get(i, 0) for i in ids_cota)
             if n_cota >= COTA_UNIMED_DIA:
-                quais = "Unimed" if ids_cota == {CONVENIO_UNIMED} else "Unimed/IASPI/IPMT"
+                # ⚠️ DERIVADO de `cnn.NOME_DO_CONVENIO`, não escrito à mão. Era um
+                # ternário com "Unimed/IASPI/IPMT" chapado: acrescentar um 4º
+                # plano em `CONVENIOS_DA_COTA` fazia esta mensagem MENTIR sobre
+                # quais planos encheram a cota — e ela é a única linha que um
+                # humano lê quando um dia é recusado.
+                quais = "/".join(
+                    sorted(cnn.NOME_DO_CONVENIO.get(i, str(i)) for i in ids_cota))
                 recusas.append((ds, f"cota {quais} cheia ({n_cota}/{COTA_UNIMED_DIA})"))
                 continue
         vs, motivo = vagas_do_dia(ev, d, pista, dur, a.hora, livres, minimo_hm)

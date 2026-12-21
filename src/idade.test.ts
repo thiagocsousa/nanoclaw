@@ -13,7 +13,11 @@ import {
  * numa vaga a que não tem direito, e quem descobre é a recepção, no balcão, com
  * o paciente na frente. Por isso tudo aqui falha fechado.
  */
-const HOJE = new Date(Date.UTC(2026, 11, 21));
+// ⚠️ `[ano, mes, dia]` e não `Date`: desde 21/12/2026 a idade é calculada
+// contra a data LOCAL da clínica (`dataLocal`), não contra UTC. Teresina é
+// UTC-3, então a data UTC vira às 21h locais — dentro da janela da Lara —, e
+// um `Date` aqui mediria o fuso de quem roda o teste.
+const HOJE = [2026, 12, 21] as const;
 
 describe('a data de nascimento', () => {
   it('lê os formatos que o paciente escreve', () => {

@@ -89,7 +89,7 @@ export function ehFeriado(d: Dia): boolean {
  * por `dataLocal`. Construir com `new Date(a, m-1, d)` usaria o fuso da VM, que
  * é UTC, e viraria o dia da semana errado perto da meia-noite.
  */
-export function diaDaSemana(d: Dia): number {
+function diaDaSemana(d: Dia): number {
   return new Date(Date.UTC(d[0], d[1] - 1, d[2])).getUTCDay();
 }
 
@@ -148,12 +148,14 @@ export function quandoARecepcaoVolta(hoje: Dia): string {
       Date.UTC(hoje[0], hoje[1] - 1, hoje[2])) /
     86400000;
 
-  // Pulou mais que o fim de semana: houve feriado no caminho, e dizer só o
-  // nome do dia deixaria o paciente achando que erramos a conta.
-  const porFeriado =
-    dif > 1 && !(diaDaSemana(hoje) >= 5 && diaDaSemana(alvo) === 1);
-
   if (dif === 1) return 'amanhã';
+
+  // Pulou mais que o fim de semana: houve feriado no caminho, e dizer só o nome
+  // do dia deixaria o paciente achando que erramos a conta.
+  //
+  // ⚠️ Sem `dif > 1`: `proximoDiaUtil` sempre devolve dia estritamente depois,
+  // então `dif >= 1`, e o caso `=== 1` já retornou na linha acima.
+  const porFeriado = !(diaDaSemana(hoje) >= 5 && diaDaSemana(alvo) === 1);
   if (porFeriado)
     return `na ${NOME_DO_DIA[diaDaSemana(alvo)]}, depois do feriado`;
   return `na ${NOME_DO_DIA[diaDaSemana(alvo)]}`;

@@ -106,13 +106,12 @@ describe('a aritmética do script', () => {
     expect(bloco).toMatch(
       /"catarata-plano":\s*\{CONVENIO_UNIMED,\s*CONVENIO_IASPI,\s*CONVENIO_IPMT\}/,
     );
-    // E o contador tem de ser por convênio, não um inteiro de Unimed.
-    expect(SCRIPT).toContain(
-      'por_convenio[idc] = por_convenio.get(idc, 0) + 1',
-    );
-    expect(SCRIPT).toContain(
-      'n_cota = sum(por_conv.get(i, 0) for i in ids_cota)',
-    );
+    // ⚠️ NÃO se asserta mais a expressão literal do contador
+    // (`por_convenio[idc] = ...`, `n_cota = sum(...)`). Aquilo fixava uma
+    // IMPLEMENTAÇÃO: renomear `idc` quebrava um teste TS sem nada quebrado, e
+    // pior, passava se a aritmética estivesse certa na string e errada no
+    // efeito. O contrato entre os dois processos é QUAIS ids dividem a cota — é
+    // o que as asserções acima cobram.
   });
 
   // ⚠️ Refrativa NÃO entrou na janela: `unimed-cirurgia` segue sem cota. O plano

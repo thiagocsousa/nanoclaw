@@ -121,6 +121,34 @@ export const CONVERSA_VIVA_MS =
 const TZ = env('EXPEDIENTE_TZ', 'America/Fortaleza');
 
 /**
+ * Os formatadores, construídos UMA vez.
+ *
+ * ⚠️ `new Intl.DateTimeFormat` custa 36,9 µs — e `horaLocal`/`dataLocal` o
+ * construíam a cada chamada. Passou a doer em 21/12/2026: `janelaDaLara` chama
+ * os DOIS e roda por mensagem recebida, nas duas portas. Eram 4 construções por
+ * mensagem onde antes eram 2, e `podeResponder` chega a 5 numa chamada só,
+ * porque `dentroDoExpediente` entra duas vezes por ali.
+ *
+ * ⛔ Isto NÃO é cachear configuração, que neste arquivo já matou uma trava.
+ * Ambos dependem só de `TZ`, que já é `const` resolvida no import — o cache
+ * herda um tempo de vida que aquela constante já tinha.
+ * `wantsSoForaDoExpediente` segue relendo o `.env` a cada chamada, de propósito.
+ */
+const FMT_HORA = new Intl.DateTimeFormat('en-US', {
+  timeZone: TZ,
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+const FMT_DATA = new Intl.DateTimeFormat('en-CA', {
+  timeZone: TZ,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/**
  * Pastas que agem SÓ FORA do expediente — o inverso de `EXPEDIENTE_FOLDERS`.
  *
  * ⛔ Decisão do Thiago em 10/12/2026: *"Lara não vai atuar dentro do
@@ -164,13 +192,7 @@ export function horaLocal(agora: Date = new Date()): {
   hora: number;
   minuto: number;
 } {
-  const f = new Intl.DateTimeFormat('en-US', {
-    timeZone: TZ,
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+  const f = FMT_HORA;
   const p = Object.fromEntries(
     f.formatToParts(agora).map((x) => [x.type, x.value]),
   );
@@ -201,12 +223,7 @@ export function horaLocal(agora: Date = new Date()): {
  * tem.
  */
 export function dataLocal(agora: Date = new Date()): [number, number, number] {
-  const f = new Intl.DateTimeFormat('en-CA', {
-    timeZone: TZ,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
+  const f = FMT_DATA;
   const p = Object.fromEntries(
     f.formatToParts(agora).map((x) => [x.type, x.value]),
   );

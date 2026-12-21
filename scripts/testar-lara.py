@@ -258,37 +258,26 @@ def fora_do_expediente():
     a recusava exatamente na hora em que funcionaria. É o diagnóstico falso que
     esta função existe para evitar, invertido.
 
-    Agora quem responde "a Lara atende agora?" é o `dist/expediente.js` — o mesmo
-    código que o host executa. Sem cópia não há divergência.
+    Agora quem responde "a Lara atende agora?" é `scripts/janela.mjs`, que importa
+    os nomes de `dist/expediente.js` — o mesmo código que o host executa. Sem cópia
+    não há divergência, e um rename explode em vez de mentir.
 
     ⚠️ FALHA FECHADO, como antes: node quebrado, dist ausente ou saída
     inesperada BARRAM a passada. Liberar no escuro traz de volta o timeout sem
     explicação.
     """
     import subprocess
-    js = (
-        "Promise.all([import('./dist/expediente.js')]).then(([e])=>{"
-        "const f=e.janelaDaLara?e.janelaDaLara():null;"
-        "const t=e.textoDaJanelaDaLara?e.textoDaJanelaDaLara():'';"
-        "const h=e.horaLocal?e.horaLocal():null;"
-        "console.log(JSON.stringify({janela:f,texto:t,hora:h}));"
-        "}).catch(x=>{console.log(JSON.stringify({erro:String(x)}));});"
-    )
     try:
         saida = subprocess.run(
-            ["node", "-e", js], cwd=str(RAIZ), capture_output=True,
-            text=True, timeout=30,
+            ["node", "scripts/janela.mjs"], cwd=str(RAIZ),
+            capture_output=True, text=True, timeout=30,
         )
         dados = json.loads(saida.stdout.strip().splitlines()[-1])
     except Exception as exc:
-        return ("não consegui perguntar ao host se a Lara atende agora (%s). "
+        return ("não consegui perguntar ao host se a Lara atende agora (%s: %s). "
                 "Com a checagem quebrada a passada BARRA, para não produzir "
-                "timeout sem explicação." % exc)
-
-    if dados.get("erro"):
-        return ("o host não respondeu se a Lara atende agora: %s. Rode "
-                "`npm run build` — sem o dist não dá para saber a janela."
-                % dados["erro"])
+                "timeout sem explicação. Rode `npm run build`."
+                % (exc, (saida.stderr or "").strip()[-200:] if "saida" in dir() else ""))
 
     if dados.get("janela") is True:
         return None

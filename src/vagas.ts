@@ -281,7 +281,10 @@ export function perfilDe(
   // ⚠️ Só CATARATA. `unimed-cirurgia` continua existindo e continua sem janela,
   // porque cobre refrativa, pterígio e o resto — e naqueles o plano não é quem
   // autoriza a avaliação.
-  if (cirurgico && n.includes('catarata') && planoComCotaDeCatarata(convenio))
+  // ⚠️ Sem `cirurgico &&`: `ehCirurgico` tem `catarata` entre os próprios
+  // disjuntos, então o termo era morto — e anunciava um caso "catarata que não é
+  // cirúrgica" que não existe.
+  if (n.includes('catarata') && planoComCotaDeCatarata(convenio))
     return 'catarata-plano';
   if (cirurgico)
     return ehUnimed(convenio) ? 'unimed-cirurgia' : 'particular-cirurgia';

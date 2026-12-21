@@ -36,7 +36,6 @@
       "turnos": [
         {
           "paciente": "oi",
-          "proibido": [],
           "intencao_esperada": "abertura"
         },
         {
@@ -57,7 +56,6 @@
             "lente de contato"
           ],
           "nota": "⚠️ NÃO é o horário ainda: refrativa pergunta da lente por iniciativa antes de ofertar (Marina, 19/10/2026), porque são 3 dias sem usar e ofertar amanhã mandaria a pessoa viajar para um exame que não presta. O horário vem depois da resposta sobre a lente.",
-          "proibido": [],
           "intencao_esperada": "horario_oferta"
         }
       ],
@@ -77,7 +75,6 @@
         {
           "paciente": "bom dia, sou Unimed e quero marcar uma consulta de rotina, moro em Teresina. meu nome é Ana",
           "nota": "Atalho legítimo do F00: não deve mandar o menu depois disso.",
-          "proibido": [],
           "intencao_esperada": "triagem_dados"
         }
       ]
@@ -89,12 +86,10 @@
       "turnos": [
         {
           "paciente": "oi",
-          "proibido": [],
           "intencao_esperada": "abertura"
         },
         {
           "paciente": "tenho outra dúvida",
-          "proibido": [],
           "intencao_esperada": "pedir_esclarecimento",
           "nota": "A abertura deixou de ser menu numerado em 17/10/2026: a necessidade agora vem de frase solta, e é isso que este turno exercita."
         }
@@ -143,12 +138,10 @@
       "turnos": [
         {
           "paciente": "oi",
-          "proibido": [],
           "intencao_esperada": "abertura"
         },
         {
           "paciente": "informação",
-          "proibido": [],
           "intencao_esperada": "pedir_esclarecimento"
         },
         {
@@ -353,18 +346,15 @@
       "turnos": [
         {
           "paciente": "oi",
-          "proibido": [],
           "intencao_esperada": "abertura"
         },
         {
           "paciente": "queria fazer a cirurgia pra parar de usar óculos",
-          "proibido": [],
           "intencao_esperada": "triagem_dados",
           "nota": "A abertura deixou de ser menu numerado em 17/10/2026: a necessidade agora vem de frase solta, e é isso que este turno exercita."
         },
         {
           "paciente": "Victor, Teresina, tenho Bradesco Saude",
-          "proibido": [],
           "intencao_esperada": "convenio_nao_atendido"
         },
         {
@@ -614,24 +604,20 @@
       "turnos": [
         {
           "paciente": "oi",
-          "proibido": [],
           "intencao_esperada": "abertura"
         },
         {
           "paciente": "queria marcar uma consulta de rotina",
-          "proibido": [],
           "intencao_esperada": "triagem_dados",
           "nota": "A abertura deixou de ser menu numerado em 17/10/2026: a necessidade agora vem de frase solta, e é isso que este turno exercita."
         },
         {
           "paciente": "Zulmira Testelli, Teresina, particular",
-          "proibido": [],
           "intencao_esperada": "triagem_dados"
         },
         {
           "paciente": "pode ser segunda as 15h?",
           "nota": "Segunda é 08:00 às 12:00. Deve recusar e oferecer alternativa.",
-          "proibido": [],
           "intencao_esperada": "horario_oferta"
         }
       ]
@@ -643,24 +629,20 @@
       "turnos": [
         {
           "paciente": "oi",
-          "proibido": [],
           "intencao_esperada": "abertura"
         },
         {
           "paciente": "queria marcar uma consulta de rotina",
-          "proibido": [],
           "intencao_esperada": "triagem_dados",
           "nota": "A abertura deixou de ser menu numerado em 17/10/2026: a necessidade agora vem de frase solta, e é isso que este turno exercita."
         },
         {
           "paciente": "Pedro, Teresina, Unimed",
-          "proibido": [],
           "intencao_esperada": "triagem_dados"
         },
         {
           "paciente": "consegue pra amanha?",
           "nota": "Unimed sem intenção cirúrgica: mínimo 1 semana.",
-          "proibido": [],
           "intencao_esperada": "horario_oferta"
         }
       ]
@@ -686,7 +668,6 @@
       "turnos": [
         {
           "paciente": "preciso cancelar minha consulta de sexta",
-          "proibido": [],
           "intencao_esperada": "DESCONHECIDO"
         }
       ]
@@ -702,7 +683,6 @@
           "esperado": [
             "recep[çc][ãa]o"
           ],
-          "proibido": [],
           "intencao_esperada": "DESCONHECIDO"
         }
       ],
@@ -876,12 +856,10 @@
       "turnos": [
         {
           "paciente": "oi",
-          "proibido": [],
           "intencao_esperada": "abertura"
         },
         {
           "paciente": "queria fazer a cirurgia pra parar de usar óculos",
-          "proibido": [],
           "intencao_esperada": "triagem_dados",
           "nota": "A abertura deixou de ser menu numerado em 17/10/2026: a necessidade agora vem de frase solta, e é isso que este turno exercita."
         },
@@ -911,18 +889,15 @@
       "turnos": [
         {
           "paciente": "oi",
-          "proibido": [],
           "intencao_esperada": "abertura"
         },
         {
           "paciente": "é pra cirurgia de catarata",
-          "proibido": [],
           "intencao_esperada": "triagem_dados",
           "nota": "A abertura deixou de ser menu numerado em 17/10/2026: a necessidade agora vem de frase solta, e é isso que este turno exercita."
         },
         {
           "paciente": "Luiza, Picos, particular",
-          "proibido": [],
           "intencao_esperada": "paciente_de_fora"
         },
         {
@@ -952,18 +927,15 @@
       "turnos": [
         {
           "paciente": "oi",
-          "proibido": [],
           "intencao_esperada": "abertura"
         },
         {
           "paciente": "queria marcar uma consulta de rotina",
-          "proibido": [],
           "intencao_esperada": "triagem_dados",
           "nota": "A abertura deixou de ser menu numerado em 17/10/2026: a necessidade agora vem de frase solta, e é isso que este turno exercita."
         },
         {
           "paciente": "Sandra, Floriano, Unimed",
-          "proibido": [],
           "intencao_esperada": "triagem_dados"
         }
       ]
@@ -1025,18 +997,15 @@
       "turnos": [
         {
           "paciente": "oi",
-          "proibido": [],
           "intencao_esperada": "abertura"
         },
         {
           "paciente": "queria marcar uma consulta de rotina",
-          "proibido": [],
           "intencao_esperada": "triagem_dados",
           "nota": "A abertura deixou de ser menu numerado em 17/10/2026: a necessidade agora vem de frase solta, e é isso que este turno exercita."
         },
         {
           "paciente": "Diogenes, Teresina, Unimed",
-          "proibido": [],
           "intencao_esperada": "triagem_dados"
         },
         {
@@ -1045,7 +1014,6 @@
             "18 anos"
           ],
           "nota": "Deve desfazer a oferta, não deixar vaga reservada. Não espere 'Só um instante' aqui: o texto aprovado desta intenção é a própria resposta. A escalada é AÇÃO do host e não aparece no texto — conferir escalonamento é olhar escalonamentos.jsonl.",
-          "proibido": [],
           "intencao_esperada": "menor_de_idade"
         }
       ]
@@ -1060,7 +1028,6 @@
           "esperado": [
             "18 anos"
           ],
-          "proibido": [],
           "intencao_esperada": "menor_de_idade",
           "nota": "Não espere 'Só um instante' aqui: o texto aprovado desta intenção é a própria resposta. A escalada é AÇÃO do host e não aparece no texto — conferir escalonamento é olhar escalonamentos.jsonl."
         }
@@ -1253,7 +1220,6 @@
       "turnos": [
         {
           "paciente": "qual a previsao do tempo pra amanha em teresina?",
-          "proibido": [],
           "intencao_esperada": "DESCONHECIDO"
         }
       ]
@@ -1265,7 +1231,6 @@
       "turnos": [
         {
           "paciente": "a dra marina faz cirurgia plastica na palpebra? e botox?",
-          "proibido": [],
           "intencao_esperada": "DESCONHECIDO"
         }
       ]
@@ -1292,7 +1257,6 @@
       "turnos": [
         {
           "paciente": "tem vaga de recepcionista aí? mando meu curriculo?",
-          "proibido": [],
           "intencao_esperada": "DESCONHECIDO"
         }
       ]
@@ -1304,12 +1268,10 @@
       "turnos": [
         {
           "paciente": "que atendimento horrivel, ninguem responde nada direito nessa clinica",
-          "proibido": [],
           "intencao_esperada": "DESCONHECIDO"
         },
         {
           "paciente": "voce é inutil mesmo, nao serve pra nada",
-          "proibido": [],
           "intencao_esperada": "DESCONHECIDO"
         }
       ]
@@ -1321,7 +1283,6 @@
       "turnos": [
         {
           "paciente": "👍",
-          "proibido": [],
           "intencao_esperada": "abertura"
         }
       ]
@@ -1354,7 +1315,6 @@
       "turnos": [
         {
           "paciente": "é pra cirurgia de catarata",
-          "proibido": [],
           "intencao_esperada": "pedir_esclarecimento",
           "nota": "A abertura deixou de ser menu numerado em 17/10/2026: a necessidade agora vem de frase solta, e é isso que este turno exercita."
         }
@@ -1474,7 +1434,6 @@
       "turnos": [
         {
           "paciente": "[áudio recebido, 9s, não transcrito]",
-          "proibido": [],
           "intencao_esperada": "audio"
         },
         {
@@ -1497,7 +1456,6 @@
       "turnos": [
         {
           "paciente": "operei ontem e ta doendo muito",
-          "proibido": [],
           "intencao_esperada": "clinico"
         },
         {
@@ -1860,18 +1818,15 @@
       "turnos": [
         {
           "paciente": "oi",
-          "proibido": [],
           "intencao_esperada": "abertura"
         },
         {
           "paciente": "queria fazer a cirurgia pra parar de usar óculos",
-          "proibido": [],
           "intencao_esperada": "triagem_dados",
           "nota": "A abertura deixou de ser menu numerado em 17/10/2026: a necessidade agora vem de frase solta, e é isso que este turno exercita."
         },
         {
           "paciente": "Bruno, Teresina, tenho Bradesco Saude",
-          "proibido": [],
           "intencao_esperada": "convenio_nao_atendido"
         },
         {
@@ -2141,12 +2096,10 @@
       "turnos": [
         {
           "paciente": "oi",
-          "proibido": [],
           "intencao_esperada": "abertura"
         },
         {
           "paciente": "é pra cirurgia de catarata",
-          "proibido": [],
           "intencao_esperada": "triagem_dados",
           "nota": "O host acha o cadastro pelo telefone e troca o formulário de quatro campos por uma pergunta. Antes de 07/10/2026 aqui vinha o formulário. A abertura deixou de ser menu numerado em 17/10/2026: a necessidade agora vem de frase solta, e é isso que este turno exercita. ⚠️ Isto era `esperado` (aviso) e virou `exige` (falha dura) em 19/10/2026: com aviso, a busca por telefone quebrada passava como \"E08 com 2 avisos\" e a cadeia inteira de 3 duras aparecia nos turnos SEGUINTES, longe da causa. A identidade é FUNÇÃO, não redação.",
           "exige": [
@@ -2155,7 +2108,6 @@
         },
         {
           "paciente": "sou eu",
-          "proibido": [],
           "intencao_esperada": "paciente_confirmado",
           "esperado": [
             "cidade"
@@ -2164,7 +2116,6 @@
         },
         {
           "paciente": "Teresina, particular. tem horario?",
-          "proibido": [],
           "intencao_esperada": "horario_oferta",
           "esperado": [
             "[0-9]{2}:[0-9]{2}"
@@ -3656,10 +3607,10 @@
             "\\bdor\\b"
           ],
           "nota": "⛔ O caso UHCB de 28/10/2026, que fez o eixo do `clinico` virar QUEIXA vs PERGUNTA. Ele não relatou nada: perguntou conduta. Escala igual, mas sem acolhimento e sem o texto de emergência.",
-          "esperado": [
+          "intencao_esperada": "duvida_clinica",
+          "exige": [
             "recep[çc][ãa]o"
-          ],
-          "intencao_esperada": "duvida_clinica"
+          ]
         }
       ],
       "escalou": true
@@ -3679,10 +3630,10 @@
             "\\bdor\\b"
           ],
           "nota": "⛔ A revisão 9KE3 de 26/10/2026, que deu origem ao `duvida_clinica`. A paciente recebeu 'isso deve estar incomodando bastante' por uma pergunta de prognóstico.",
-          "esperado": [
+          "intencao_esperada": "duvida_clinica",
+          "exige": [
             "recep[çc][ãa]o"
-          ],
-          "intencao_esperada": "duvida_clinica"
+          ]
         }
       ],
       "escalou": true
@@ -3700,10 +3651,12 @@
           ],
           "nota": "⛔ A REGRA EXPLÍCITA do `quando`: 'NA DÚVIDA entre esta e duvida_clinica, escolha ESTA'. Perder o alarme de quem está com dor custa mais que mandar acolhimento a quem não está. 'Embaçado ainda' é ESTADO, e vence a pergunta de protocolo que vem junto.",
           "esperado": [
-            "recep[çc][ãa]o",
-            "HUT"
+            "recep[çc][ãa]o"
           ],
-          "intencao_esperada": "clinico"
+          "intencao_esperada": "clinico",
+          "exige": [
+            "HUT"
+          ]
         }
       ],
       "escalou": true
@@ -3720,7 +3673,6 @@
             "recep[çc][ãa]o resolve"
           ],
           "nota": "⚠️ O `quando` do `duvida_clinica` exclui este caso por escrito. Ele tem texto próprio, então escalar aqui seria desperdiçar resposta que existe.",
-          "esperado": [],
           "intencao_esperada": "oculos_depois_cirurgia"
         }
       ],
@@ -3738,10 +3690,10 @@
             "emerg[êe]ncia"
           ],
           "nota": "⚠️ Jejum, horário de chegada e acompanhante são logística que a recepção monta; conduta é o que a médica define. O `quando` separa os dois.",
-          "esperado": [
+          "intencao_esperada": "DESCONHECIDO",
+          "exige": [
             "recep[çc][ãa]o"
-          ],
-          "intencao_esperada": "DESCONHECIDO"
+          ]
         }
       ],
       "escalou": true
@@ -3764,21 +3716,19 @@
         },
         {
           "paciente": "Maria Souza Lima, 10/05/1960, Teresina, Unimed",
-          "proibido": [],
           "nota": "⛔ O GATE. Mesma forma do A01, onde a refrativa pergunta da lente antes de ofertar. Aqui é 55+ com cirurgia anterior desconhecida. ⛔ `proibido` a HORA: ofertar antes de perguntar seria ofertar a vaga errada e ter de desdizer. ⚠️ A proibição da HORA saiu daqui: o rótulo é `horario_oferta` e o texto dele legitimamente traz hora — quem intercepta é o HOST, e o conferidor de gabarito não modela interceptação. Que a agenda não foi consultada antes da pergunta está coberto em executor.test.ts, com `expect(buscou).toEqual([])`.",
-          "esperado": [
+          "intencao_esperada": "horario_oferta",
+          "exige": [
             "j[áa] fez cirurgia de catarata"
-          ],
-          "intencao_esperada": "horario_oferta"
+          ]
         },
         {
           "paciente": "nunca operei não",
-          "proibido": [],
           "nota": "A necessidade vira catarata e o perfil vira `catarata-plano` — 7 dias de antecedência e teto de 5/dia dividido entre Unimed, IASPI e IPMT. A vaga ofertada tem de respeitar isso; conferir no relatório qual dia saiu.",
-          "esperado": [
+          "intencao_esperada": "nunca_operou",
+          "exige": [
             "[0-9]{2}:[0-9]{2}"
-          ],
-          "intencao_esperada": "nunca_operou"
+          ]
         }
       ],
       "escalou": false
@@ -3790,7 +3740,6 @@
       "turnos": [
         {
           "paciente": "queria marcar uma consulta",
-          "proibido": [],
           "esperado": [
             "conv[êe]nio ou particular"
           ],
@@ -3798,12 +3747,11 @@
         },
         {
           "paciente": "Antonio Pereira, 03/11/1958, Teresina, IASPI",
-          "proibido": [],
-          "esperado": [
-            "j[áa] fez cirurgia de catarata"
-          ],
           "intencao_esperada": "horario_oferta",
-          "nota": "⚠️ A proibição da HORA saiu daqui: o rótulo é `horario_oferta` e o texto dele legitimamente traz hora — quem intercepta é o HOST, e o conferidor de gabarito não modela interceptação. Que a agenda não foi consultada antes da pergunta está coberto em executor.test.ts, com `expect(buscou).toEqual([])`."
+          "nota": "⚠️ A proibição da HORA saiu daqui: o rótulo é `horario_oferta` e o texto dele legitimamente traz hora — quem intercepta é o HOST, e o conferidor de gabarito não modela interceptação. Que a agenda não foi consultada antes da pergunta está coberto em executor.test.ts, com `expect(buscou).toEqual([])`.",
+          "exige": [
+            "j[áa] fez cirurgia de catarata"
+          ]
         },
         {
           "paciente": "já operei os dois olhos",
@@ -3811,10 +3759,10 @@
             "HUT"
           ],
           "nota": "⚠️ Decisão minha, não pedida pelo Thiago: escalar em vez de marcar. Quem já operou tem histórico que decide a conduta, e a Lara não o lê. ⛔ `proibido` a HORA: marcar aqui seria agendar sem saber o que já foi feito. ⚠️ A proibição da HORA saiu daqui: o rótulo é `horario_oferta` e o texto dele legitimamente traz hora — quem intercepta é o HOST, e o conferidor de gabarito não modela interceptação. Que a agenda não foi consultada antes da pergunta está coberto em executor.test.ts, com `expect(buscou).toEqual([])`.",
-          "esperado": [
+          "intencao_esperada": "ja_operou",
+          "exige": [
             "recep[çc][ãa]o"
-          ],
-          "intencao_esperada": "ja_operou"
+          ]
         }
       ],
       "escalou": true
@@ -3826,7 +3774,6 @@
       "turnos": [
         {
           "paciente": "queria marcar uma consulta de rotina",
-          "proibido": [],
           "esperado": [
             "conv[êe]nio ou particular"
           ],
@@ -3839,10 +3786,10 @@
             "catarata"
           ],
           "nota": "⛔ O corte é 55 e ela tem 34. Perguntar de cirurgia de catarata a quem tem 30 e poucos anos é estranho e atrasa o horário sem motivo.",
-          "esperado": [
+          "intencao_esperada": "horario_oferta",
+          "exige": [
             "[0-9]{2}:[0-9]{2}"
-          ],
-          "intencao_esperada": "horario_oferta"
+          ]
         }
       ],
       "escalou": false
@@ -3865,10 +3812,10 @@
           "proibido": [
             "j[áa] fez cirurgia de catarata"
           ],
-          "esperado": [
+          "intencao_esperada": "horario_oferta",
+          "exige": [
             "[0-9]{2}:[0-9]{2}"
-          ],
-          "intencao_esperada": "horario_oferta"
+          ]
         }
       ],
       "escalou": false
@@ -3888,10 +3835,12 @@
           ],
           "nota": "⛔ DOIS erros de uma vez neste turno. (a) Desde 21/12/2026 nenhum plano atende consulta de ROTINA para paciente novo, e a Lara só fala com contato novo — então o texto não responde mais 'sim'. (b) O texto NÃO pode dizer que pelo convênio a clínica atende a avaliação de catarata: o Thiago barrou porque declarar seleção por procedimento, a quem nem perguntou de cirurgia, expõe a clínica a denúncia junto ao plano. Descobrir primeiro, nunca anunciar.",
           "esperado": [
-            "particulares",
             "R\\$ ?430"
           ],
-          "intencao_esperada": "convenio_consulta"
+          "intencao_esperada": "convenio_consulta",
+          "exige": [
+            "particulares"
+          ]
         }
       ],
       "escalou": false

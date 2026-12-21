@@ -37,11 +37,32 @@ const preCheck = (): string => {
   return RUNNER.slice(i, RUNNER.indexOf('\ndef ', i + 10));
 };
 
+/**
+ * ⚠️ Só o CÓDIGO, sem os comentários. A primeira versão varria o arquivo inteiro
+ * e a asserção `not.toMatch(/janelaDaLara\s*\?/)` falhou contra o próprio
+ * docstring, que CITA o `e.janelaDaLara ? ... : null` antigo para explicar por
+ * que ele saiu. Teste que proíbe citar o erro obriga a apagar a explicação — e
+ * eu já tinha caído nessa neste repo.
+ */
+const JANELA_MJS = fs
+  .readFileSync(path.join(process.cwd(), 'scripts/janela.mjs'), 'utf-8')
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/^\s*\/\/.*$/gm, '');
+
 describe('o pré-check da passada', () => {
+  /**
+   * ⚠️ O programa deixou de ser string literal dentro do Python em 21/12/2026.
+   * Embutido, ele era invisível para o tsc, o eslint e o grep, e um `?.` de
+   * defesa (`e.janelaDaLara ? ... : null`) fazia um rename virar "janela não
+   * informada" — diagnóstico enganoso, que é o modo de falha que o pré-check
+   * existe para evitar. Como arquivo, o import é NOMEADO e explode.
+   */
   it('pergunta ao host em vez de recalcular', () => {
-    const f = preCheck();
-    expect(f).toContain('dist/expediente.js');
-    expect(f).toContain('janelaDaLara');
+    expect(preCheck()).toContain('scripts/janela.mjs');
+    expect(JANELA_MJS).toContain("from '../dist/expediente.js'");
+    expect(JANELA_MJS).toMatch(/import \{[^}]*janelaDaLara[^}]*\}/s);
+    // ⛔ Sem `?.` nem `typeof`: a graça do import nomeado é quebrar alto.
+    expect(JANELA_MJS).not.toMatch(/janelaDaLara\s*\?/);
   });
 
   // ⛔ Os nomes da cópia antiga. Se voltarem, voltou a segunda fonte de verdade.

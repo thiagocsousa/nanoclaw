@@ -1,3 +1,5 @@
+import { semAcento } from './vagas.js';
+
 /**
  * De qual CAMPANHA o paciente veio, pela frase pré-preenchida da abertura.
  *
@@ -84,7 +86,8 @@ export const CAMPANHAS: readonly Campanha[] = [
     rotulo: 'site: home, consulta',
   },
   {
-    prefixo: 'Olá, vim pelo site e gostaria de agendar uma avaliação de catarata',
+    prefixo:
+      'Olá, vim pelo site e gostaria de agendar uma avaliação de catarata',
     necessidade: 'cirurgia de catarata',
     rotulo: 'site: página catarata',
   },
@@ -103,15 +106,28 @@ export const CAMPANHAS: readonly Campanha[] = [
   //   mais importaria, e mesmo assim o texto é genérico. Conserto é no site.
 ];
 
-/** Minúsculas e sem acento, para o prefixo não depender de como foi digitado. */
+/**
+ * Minúsculas e sem acento, para o prefixo não depender de como foi digitado.
+ *
+ * ⚠️ Reusa `semAcento` (vagas.ts) em vez de repetir o `normalize('NFD')`: era a
+ * TERCEIRA cópia do mesmo transform no host — a segunda é privada em
+ * `dia-pedido.ts`. O que esta acrescenta é só o colapso de espaço em branco.
+ *
+ * ⛔ NÃO confundir com o `normaliza` do `crm_origem.py`: aquele PRESERVA acento
+ * e caixa de propósito, então não é a mesma função noutra linguagem.
+ */
 function normaliza(s: string): string {
-  return s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim();
+  return semAcento(s).replace(/\s+/g, ' ').trim();
 }
+
+/**
+ * Os prefixos já normalizados, uma vez só no import.
+ *
+ * ⚠️ `campanhaDaAbertura` roda em todo turno e normalizava as constantes a cada
+ * chamada: 5,78 µs contra 0,54 µs, medido. Não é muito, mas é 10x num valor que
+ * nunca muda.
+ */
+const PREFIXOS = CAMPANHAS.map((c) => normaliza(c.prefixo));
 
 /**
  * A campanha de onde veio esta mensagem, ou `null`.
@@ -123,5 +139,5 @@ function normaliza(s: string): string {
 export function campanhaDaAbertura(texto: string): Campanha | null {
   const t = normaliza(texto);
   if (!t) return null;
-  return CAMPANHAS.find((c) => t.startsWith(normaliza(c.prefixo))) ?? null;
+  return CAMPANHAS.find((_, i) => t.startsWith(PREFIXOS[i])) ?? null;
 }

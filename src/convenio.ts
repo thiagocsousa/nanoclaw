@@ -86,7 +86,6 @@ export function temPlano(convenio?: string): boolean {
   return true;
 }
 
-/** Convênio que a clínica atende para CONSULTA. O resto é particular. */
 /**
  * Os planos PARCIAIS, por nome. Exportados porque a mesma pergunta — "isto é
  * IASPI?" — é feita em dois lugares com propósitos diferentes: o `executor`
@@ -120,6 +119,7 @@ export function planoComCotaDeCatarata(convenio?: string): boolean {
   return ehUnimed(convenio) || RX_IPMT.test(c) || RX_IASPI.test(c);
 }
 
+/** Convênio que a clínica atende para CONSULTA. O resto é particular. */
 export function ehUnimed(convenio?: string): boolean {
   return !!convenio && /unimed/i.test(convenio);
 }

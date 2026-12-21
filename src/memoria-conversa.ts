@@ -122,6 +122,17 @@ export interface SlotsLembrados {
    * agenda: a pergunta é feita uma vez e a resposta vale pelo resto da
    * conversa, inclusive no turno em que o horário é de fato oferecido.
    */
+  /**
+   * A idade DITA pelo paciente ("tenho 62 anos").
+   *
+   * ⛔ ENTROU EM 21/12/2026 porque faltava, e a falta invertia uma regra
+   * documentada em silêncio. `idade.ts` diz que "o slot `idade` VENCE o
+   * nascimento" — e isso valia só no turno em que a pessoa digitava, porque
+   * `lembraSlots`/`comLembrados` enumeram os campos à mão e `idade` não estava
+   * na enumeração. No turno seguinte — inclusive o do `nunca_operou` e o que vai
+   * à agenda — a regra se invertia sozinha.
+   */
+  idade?: string;
   usaLente?: string;
   /**
    * O que a conversa já disse sobre CIRURGIA DE CATARATA ANTERIOR: "sim", "nao"
@@ -196,6 +207,7 @@ export function lembraSlots(
     nome?: string;
     nascimento?: string;
     cidade?: string;
+    idade?: string;
   },
 ): void {
   const algumPreenchido = [
@@ -204,6 +216,7 @@ export function lembraSlots(
     slots.nome,
     slots.nascimento,
     slots.cidade,
+    slots.idade,
   ].some((v) => !vazio(v));
   if (!algumPreenchido) return;
   const agora = Date.now();
@@ -223,6 +236,7 @@ export function lembraSlots(
     nome: vazio(slots.nome) ? antes?.nome : slots.nome,
     nascimento: vazio(slots.nascimento) ? antes?.nascimento : slots.nascimento,
     cidade: vazio(slots.cidade) ? antes?.cidade : slots.cidade,
+    idade: vazio(slots.idade) ? antes?.idade : slots.idade,
     quando: agora,
   };
   grava(folder, todas);
@@ -239,6 +253,7 @@ export function comLembrados<
     nome?: string;
     nascimento?: string;
     cidade?: string;
+    idade?: string;
   },
 >(folder: string, chatJid: string, slots: T): T {
   const m = le(folder)[chatJid];
@@ -250,6 +265,7 @@ export function comLembrados<
     nome: vazio(slots.nome) ? m.nome : slots.nome,
     nascimento: vazio(slots.nascimento) ? m.nascimento : slots.nascimento,
     cidade: vazio(slots.cidade) ? m.cidade : slots.cidade,
+    idade: vazio(slots.idade) ? m.idade : slots.idade,
   };
 }
 

@@ -186,16 +186,6 @@ export function telefoneDaMedica(): string {
   return (process.env.TELEFONE_MEDICA || '').trim();
 }
 
-/**
- * Quando a recepção volta, dito a paciente. Resolvido na hora do render e não
- * passado como slot de propósito: quem chama `renderiza` são seis lugares
- * diferentes, e exigir que todos lembrem de calcular a data é a receita do slot
- * que sai vazio — que já aconteceu neste projeto, com o telefone da médica
- * chegando como "**" a duas pacientes reais.
- *
- * ⚠️ Fala do turno HUMANO (7h30), não da janela da Lara (18h). Ver
- * `quandoARecepcaoVolta`.
- */
 export const FECHO = 'Ajudo em algo mais?';
 
 /**
@@ -337,6 +327,14 @@ function preenche(
 ): { texto: string; faltando: string[] } {
   const faltando: string[] = [];
   const cheio = texto.replace(/\{(\w+)\}/g, (_, nome: string) => {
+    // `quando_responde`: quando a recepção volta, dito a paciente. Resolvido
+    // aqui e não passado como slot de propósito — quem chama `renderiza` são
+    // seis lugares diferentes, e exigir que todos lembrem de calcular a data é a
+    // receita do slot que sai vazio, que já aconteceu neste projeto com o
+    // telefone da médica chegando como "**" a duas pacientes reais.
+    //
+    // ⚠️ Fala do turno HUMANO (7h30), não da janela da Lara (18h). Ver
+    // `quandoARecepcaoVolta`.
     const v =
       nome === 'telefone_medica'
         ? telefoneDaMedica()
@@ -391,14 +389,39 @@ export function renderiza(
    * `TELEFONE_MEDICA` não estava em `FORWARDED_ENV_VARS`. Lá o slot existia e o
    * valor faltava; aqui o valor existe e o preenchimento não acontecia.
    */
-  const escala = (motivo: string): Resultado => ({
-    texto: preenche(desconhecido?.textos?.[0] ?? 'Só um instante.', slots)
-      .texto,
-    acao: 'escalar',
-    urgente: false,
-    intencao: 'DESCONHECIDO',
-    motivo,
-  });
+  const escala = (motivo: string): Resultado => {
+    // ⛔ HONRA O `faltando`, e isto é conserto de 21/12/2026 — o mesmo dia em
+    // que o `preenche` entrou aqui. Preencher e DESCARTAR o resultado era o
+    // mesmo descarte que tornou o bug original invisível: este é o único caminho
+    // de render que não checava `faltando` (o de baixo escala por isso), e é o
+    // MAIS percorrido — 88 rebaixamentos no log. Com o descarte, a única coisa
+    // entre uma chave literal e o paciente era a regra 18 do output-guard, o que
+    // fazia dela CARGA em vez de rede.
+    //
+    // ⚠️ Degrada para vazio, não para o texto quebrado: a escalada acontece de
+    // qualquer jeito, então o humano recebe a conversa e o silêncio é
+    // estritamente melhor que "{quando_responde}". Mesmo argumento do guard.
+    //
+    // ⚠️ O fallback deixou de ser 'Só um instante.' — essa frase vazou para 5
+    // pacientes em 10/12/2026 e `lara-so-de-noite.test.ts` a proíbe, mas a
+    // proibição inspeciona o JSON da tabela e aqui havia uma cópia literal que
+    // ela não alcançava. Vazio é o que resta quando a tabela não tem texto.
+    const bruto = desconhecido?.textos?.[0] ?? '';
+    const { texto, faltando } = preenche(bruto, slots);
+    if (faltando.length > 0) {
+      logger.warn(
+        { intencao: 'DESCONHECIDO', faltando },
+        'templates: texto de escalada com slot não preenchido, saindo vazio',
+      );
+    }
+    return {
+      texto: faltando.length > 0 ? '' : texto,
+      acao: 'escalar',
+      urgente: false,
+      intencao: 'DESCONHECIDO',
+      motivo,
+    };
+  };
 
   const def = tabela.intencoes[intencao];
   if (!def) return escala(`intenção "${intencao}" não está na tabela`);

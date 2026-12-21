@@ -32,6 +32,11 @@ import { describe, expect, it, vi } from 'vitest';
  * a minha omissão em vez do comportamento. As duas muletas estão marcadas no
  * código abaixo.
  *
+ * ⚠️ E ele NÃO despacha as checagens nomeadas (`@regra`), que são código no
+ * runner (`CHECAGENS`, em testar-lara.py) e não regex. Turno que depende só
+ * delas passa aqui sem ser medido. Declarado porque a primeira versão deste
+ * docstring listava as duas muletas acima e calava sobre esta.
+ *
  * Então: reprovar aqui é defeito certo. Aprovar aqui não é selo — é só dizer que
  * vale a pena gastar a janela da noite com ele.
  */
@@ -48,7 +53,12 @@ vi.mock('./vagas.js', async (orig) => {
     // Vaga fixa: o que se mede aqui é o TEXTO, não a aritmética de agenda, que
     // tem teste próprio em `cota-catarata.test.ts` e no `iclinic_vagas.py`.
     buscaVagas: async () => [
-      { data: '2027-01-15', dia_semana: 'sexta', inicio: '09:20', fim: '09:40' },
+      {
+        data: '2027-01-15',
+        dia_semana: 'sexta',
+        inicio: '09:20',
+        fim: '09:40',
+      },
     ],
   };
 });
@@ -68,8 +78,16 @@ vi.mock('./paciente.js', async (orig) => ({
  * provavelmente precisará de muleta de slot própria.
  */
 const ALVOS = [
-  'G05', 'G06', 'G07', 'G08', 'G09',
-  'CT01', 'CT02', 'CT03', 'CT04', 'CT05',
+  'G05',
+  'G06',
+  'G07',
+  'G08',
+  'G09',
+  'CT01',
+  'CT02',
+  'CT03',
+  'CT04',
+  'CT05',
 ];
 
 const LINHA_DE_DADOS =
@@ -99,7 +117,16 @@ describe('os cenários replayados contra o host', () => {
         path.join(process.cwd(), 'tests/conversas-lara.json'),
         'utf-8',
       ),
-    ) as { cenarios: Array<Record<string, any>> };
+    ) as {
+      cenarios: Array<Record<string, any>>;
+      _proibido_global?: Record<string, string>;
+    };
+    // ⛔ As 26 regras globais valem para TODO turno, e a primeira versão deste
+    // replay as ignorava — aprovava texto que a suíte inteira proíbe.
+    const globais = Object.entries(suite._proibido_global ?? {});
+    expect(globais.length, 'proibido_global sumiu da suíte').toBeGreaterThan(
+      20,
+    );
 
     const alvos = suite.cenarios.filter((c) => ALVOS.includes(c.id));
     expect(alvos.length, 'cenário sumiu da suíte').toBe(ALVOS.length);
@@ -122,17 +149,30 @@ describe('os cenários replayados contra o host', () => {
           jid,
         );
         const txt = r?.texto || '';
+        // ⛔ `exige` é falha DURA no runner e `esperado` é só AVISO
+        // (testar-lara.py:506). A primeira versão deste replay tratava os dois
+        // como falha e não conhecia `exige` — e os dez cenários novos não tinham
+        // NENHUM `exige`, então tudo que eu tinha escrito sairia como aviso na
+        // passada. Teste verde pelo motivo errado, outra vez.
+        //
         // `@regra` são checagens nomeadas do runner, código e não regex.
-        for (const e of ((t.esperado || []) as string[]).filter(
-          (x) => !x.startsWith('@'),
-        ))
+        const regex = (xs: unknown) =>
+          ((xs || []) as string[]).filter((x) => !x.startsWith('@'));
+        for (const e of [...regex(t.exige), ...regex(t.esperado)])
           if (!new RegExp(e, 'i').test(txt))
-            falhas.push(`${c.id} "${t.paciente}": esperado /${e}/ não casou -> ${txt.slice(0, 90)}`);
-        for (const pr of ((t.proibido || []) as string[]).filter(
-          (x) => !x.startsWith('@'),
-        ))
+            falhas.push(
+              `${c.id} "${t.paciente}": esperado /${e}/ não casou -> ${txt.slice(0, 90)}`,
+            );
+        for (const [nome, rx] of globais)
+          if (new RegExp(rx, 'i').test(txt))
+            falhas.push(
+              `${c.id} "${t.paciente}": proibido_global "${nome}" /${rx}/ apareceu -> ${txt.slice(0, 90)}`,
+            );
+        for (const pr of regex(t.proibido))
           if (new RegExp(pr, 'i').test(txt))
-            falhas.push(`${c.id} "${t.paciente}": PROIBIDO /${pr}/ apareceu -> ${txt.slice(0, 90)}`);
+            falhas.push(
+              `${c.id} "${t.paciente}": PROIBIDO /${pr}/ apareceu -> ${txt.slice(0, 90)}`,
+            );
       }
     }
     expect(falhas).toEqual([]);
