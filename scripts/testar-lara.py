@@ -239,60 +239,67 @@ def avisos_da_guarda(desde):
 def fora_do_expediente():
     """Devolve a explicação se a passada não vai medir nada, ou None.
 
-    Lê os MESMOS nomes que `src/expediente.ts`, com os mesmos padrões, para não
-    criar uma segunda fonte de verdade sobre o horário.
+    ⛔ PERGUNTA AO HOST, não reimplementa. Esta função tinha uma cópia em Python
+    da aritmética de horário, com o docstring dizendo que lia "os MESMOS nomes
+    que src/expediente.ts, para não criar uma segunda fonte de verdade". Era uma
+    segunda fonte de verdade, e ela DIVERGIU.
+
+    Em 10/12/2026 a Lara passou a atuar só FORA do expediente, e em 21/12/2026
+    ganhou janela própria (seg-sex 18-22, sáb 8-12, nunca em feriado). A cópia
+    daqui continuou medindo o expediente HUMANO (7h30-18h30, seg-sex) — que é
+    quase o inverso. O resultado, medido:
+
+        10:00  pré-check "pode rodar"    | host: Lara MUDA
+        17:00  pré-check "pode rodar"    | host: Lara MUDA
+        19:00  pré-check "RECUSA"        | host: Lara ATENDE
+        21:00  pré-check "RECUSA"        | host: Lara ATENDE
+
+    Ou seja: ele liberava a passada exatamente quando ela daria 162 timeouts, e
+    a recusava exatamente na hora em que funcionaria. É o diagnóstico falso que
+    esta função existe para evitar, invertido.
+
+    Agora quem responde "a Lara atende agora?" é o `dist/expediente.js` — o mesmo
+    código que o host executa. Sem cópia não há divergência.
+
+    ⚠️ FALHA FECHADO, como antes: node quebrado, dist ausente ou saída
+    inesperada BARRAM a passada. Liberar no escuro traz de volta o timeout sem
+    explicação.
     """
-    folders = {
-        x.strip()
-        for x in (_env("EXPEDIENTE_FOLDERS") or "").split(",")
-        if x.strip()
-    }
-    if GRUPO_DIR.name not in folders:
-        return None
-    # ⚠️ Config quebrada BARRA, não libera.
-    #
-    # A primeira versão devolvia None quando o fuso ou o horário não parseavam,
-    # e None aqui significa "pode rodar" — ou seja, a trava se desligava
-    # exatamente no caso em que mais se precisa dela, e a passada voltaria a
-    # produzir o diagnóstico falso que ela existe para evitar. O
-    # `src/expediente.ts` cai no PADRÃO e continua barrando; esta cópia agora
-    # faz o mesmo, e avisa qual valor está ruim.
+    import subprocess
+    js = (
+        "Promise.all([import('./dist/expediente.js')]).then(([e])=>{"
+        "const f=e.janelaDaLara?e.janelaDaLara():null;"
+        "const t=e.textoDaJanelaDaLara?e.textoDaJanelaDaLara():'';"
+        "const h=e.horaLocal?e.horaLocal():null;"
+        "console.log(JSON.stringify({janela:f,texto:t,hora:h}));"
+        "}).catch(x=>{console.log(JSON.stringify({erro:String(x)}));});"
+    )
     try:
-        from zoneinfo import ZoneInfo
-        nome_tz = _env("EXPEDIENTE_TZ") or "America/Fortaleza"
-        tz = ZoneInfo(nome_tz)
-    except Exception:
-        return ("EXPEDIENTE_TZ=%r não é um fuso válido, e com config quebrada "
-                "a trava barra em vez de liberar" % (_env("EXPEDIENTE_TZ"),))
+        saida = subprocess.run(
+            ["node", "-e", js], cwd=str(RAIZ), capture_output=True,
+            text=True, timeout=30,
+        )
+        dados = json.loads(saida.stdout.strip().splitlines()[-1])
+    except Exception as exc:
+        return ("não consegui perguntar ao host se a Lara atende agora (%s). "
+                "Com a checagem quebrada a passada BARRA, para não produzir "
+                "timeout sem explicação." % exc)
 
-    def minutos(chave, padrao):
-        bruto = (_env(chave) or padrao).strip()
-        m = re.match(r"^(\d{1,2})(?:[:h](\d{2}))?$", bruto)
-        if not m:
-            return None
-        h, mi = int(m.group(1)), int(m.group(2) or 0)
-        # Mesma validação do `minutosDe` em src/expediente.ts.
-        if h > 23 or mi > 59:
-            return None
-        return h * 60 + mi
+    if dados.get("erro"):
+        return ("o host não respondeu se a Lara atende agora: %s. Rode "
+                "`npm run build` — sem o dist não dá para saber a janela."
+                % dados["erro"])
 
-    ini, fim = minutos("EXPEDIENTE_INICIO", "7:30"), minutos("EXPEDIENTE_FIM",
-                                                             "18:30")
-    if ini is None or fim is None:
-        return ("EXPEDIENTE_INICIO=%r ou EXPEDIENTE_FIM=%r não é um horário "
-                "válido, e com config quebrada a trava barra em vez de liberar"
-                % (_env("EXPEDIENTE_INICIO"), _env("EXPEDIENTE_FIM")))
-    agora = datetime.now(tz)
-    atual = agora.hour * 60 + agora.minute
-    if agora.weekday() > 4:
-        return "hoje é %s, e o expediente é de segunda a sexta" % (
-            ["segunda", "terça", "quarta", "quinta", "sexta", "sábado",
-             "domingo"][agora.weekday()])
-    if ini <= atual < fim:
+    if dados.get("janela") is True:
         return None
-    return "agora são %02d:%02d em %s, e o expediente é %02d:%02d-%02d:%02d" % (
-        agora.hour, agora.minute, tz.key, ini // 60, ini % 60, fim // 60,
-        fim % 60)
+
+    h = dados.get("hora") or {}
+    agora = "%02d:%02d" % (h.get("hora", 0), h.get("minuto", 0))
+    dia = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta",
+           "sábado"][h.get("diaSemana", 0)]
+    return ("agora é %s %s e a Lara está fora da janela dela (%s). Fora da "
+            "janela ela não abre turno, então a passada mediria silêncio."
+            % (dia, agora, dados.get("texto") or "janela não informada"))
 
 
 # --- checagens nomeadas: onde regex não dá conta -----------------------------
