@@ -3890,7 +3890,8 @@
           "esperado": [
             "particulares",
             "R\\$ ?430"
-          ]
+          ],
+          "intencao_esperada": "convenio_consulta"
         }
       ],
       "escalou": false
