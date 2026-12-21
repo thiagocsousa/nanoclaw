@@ -159,6 +159,10 @@ import {
   type EstadoDaVigia,
   textoDoAviso,
 } from './vigia-captura.js';
+import {
+  avisoDeSessaoQuebrada,
+  textoDaSessaoQuebrada,
+} from './vigia-descriptografia.js';
 
 // Re-export for backwards compatibility during refactor
 export { escapeXml, formatMessages } from './router.js';
@@ -182,6 +186,14 @@ let registeredGroups: Record<string, RegisteredGroup> = {};
  * lembrete, e não uma conversa começando.
  */
 let pipelinePorChat: Record<string, PipelineDoChat> = {};
+
+/**
+ * Quando o último aviso de sessão quebrada saiu, por instância.
+ *
+ * ⚠️ Por nome de canal, não global: a secundária do atendimento e a principal
+ * quebram separadas, e um dedup comum calaria a segunda a quebrar.
+ */
+const ultimoAvisoDeSessao = new Map<string, number>();
 
 /** Estado da vigia da captura. Ver `vigia-captura.ts`. */
 const vigia: EstadoDaVigia = { ultimaCaptura: Date.now() };
@@ -1901,8 +1913,55 @@ async function main(): Promise<void> {
   // com marca zero ele tocaria em todo deploy. O relógio conta a partir daqui.
   setInterval(() => {
     try {
+      const agora = Date.now();
+      const { jid, folder } = destinoDoAviso();
+      const mandaAviso = (texto: string) => {
+        const canal =
+          findChannelForGroup(channels, folder) || findChannel(channels, jid);
+        void canal
+          ?.sendMessage(jid, texto, 'alerta')
+          .catch((err) => logger.warn({ err }, 'vigia: aviso não saiu'));
+      };
+
+      // ⛔ PRIMEIRO a sessão, e NÃO condicionado ao silêncio nem à observação.
+      //
+      // Este é o alarme que faltava em 11/12/2026, quando a clínica ficou
+      // surda por dez dias. O alarme de silêncio existia, disparava e chegava
+      // na DM do Thiago — e não comunicou nada, porque dizia "pode ser clínica
+      // parada ou captura quebrada" onze vezes por dia havia um mês.
+      //
+      // Este não depende de ninguém escrever: ele compara o que CHEGOU com o
+      // que ABRIU. Mensagem chegando e nenhuma abrindo não é dia fraco.
+      let houveSessaoQuebrada = false;
+      let legiveis = 0;
+      let perdidas = 0;
+      let janelaMin = 0;
+      for (const canal of channels) {
+        if (!canal.placarDeEntrada) continue;
+        const placar = canal.placarDeEntrada(agora);
+        legiveis += placar.legiveis;
+        perdidas += placar.perdidas;
+        janelaMin = Math.max(janelaMin, placar.janelaMin);
+        const quebrou = avisoDeSessaoQuebrada({
+          agora,
+          placar,
+          ultimoAviso: ultimoAvisoDeSessao.get(canal.name),
+        });
+        if (!quebrou) continue;
+        houveSessaoQuebrada = true;
+        ultimoAvisoDeSessao.set(canal.name, agora);
+        logger.error(
+          { instancia: canal.name, ...quebrou },
+          'vigia: sessão não descriptografa — WhatsApp surdo',
+        );
+        mandaAviso(textoDaSessaoQuebrada(canal.name, quebrou));
+      }
+      // Um alarme por tick. O de silêncio repetiria, em termos mais vagos, o
+      // que o de sessão acabou de dizer com número e conserto.
+      if (houveSessaoQuebrada) return;
+
       const aviso = avisoDeCapturaParada({
-        agora: Date.now(),
+        agora,
         // ⚠️ A pergunta é se a CAPTURA está ligada (DM_OBSERVACAO_FOLDER),
         // não se alguma pasta está na trava de egresso (OBSERVACAO_FOLDERS).
         // Ver `capturaDeDmLigada` — a troca gerou 14 dias de alarme falso.
@@ -1915,17 +1974,17 @@ async function main(): Promise<void> {
         estado: vigia,
       });
       if (!aviso) return;
-      vigia.ultimoAviso = Date.now();
-      const { jid, folder } = destinoDoAviso();
+      vigia.ultimoAviso = agora;
       logger.warn(
-        { minutos: aviso.minutos },
+        { minutos: aviso.minutos, legiveis, perdidas },
         'vigia: observação sem captura de paciente',
       );
-      const canal =
-        findChannelForGroup(channels, folder) || findChannel(channels, jid);
-      void canal
-        ?.sendMessage(jid, textoDoAviso(aviso.minutos), 'alerta')
-        .catch((err) => logger.warn({ err }, 'vigia: aviso não saiu'));
+      mandaAviso(
+        textoDoAviso(
+          aviso.minutos,
+          janelaMin ? { legiveis, perdidas, janelaMin } : undefined,
+        ),
+      );
     } catch (err) {
       logger.warn({ err }, 'vigia: tick falhou');
     }

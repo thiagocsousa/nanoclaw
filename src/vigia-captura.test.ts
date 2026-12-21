@@ -9,6 +9,9 @@ import {
 
 const MIN = 60_000;
 const AGORA = 1_000_000_000;
+/** O limiar + 1 min, em minutos. Derivado, para a recalibração de
+ * 21/12/2026 não quebrar testes que medem outra coisa. */
+const UM_MIN_ALEM = SILENCIO_SUSPEITO_MS / MIN + 1;
 
 const base = {
   agora: AGORA,
@@ -19,7 +22,7 @@ const base = {
 
 describe('avisoDeCapturaParada', () => {
   it('avisa com silêncio além do limite, no expediente', () => {
-    expect(avisoDeCapturaParada(base)?.minutos).toBe(46);
+    expect(avisoDeCapturaParada(base)?.minutos).toBe(UM_MIN_ALEM);
   });
 
   // ⚠️ O controle negativo que importa: a semana inteira passa sem alarme se a
@@ -69,7 +72,7 @@ describe('avisoDeCapturaParada', () => {
           ultimoAviso: AGORA - ENTRE_AVISOS_MS - MIN,
         },
       })?.minutos,
-    ).toBe(46);
+    ).toBe(UM_MIN_ALEM);
   });
 });
 
@@ -81,5 +84,53 @@ describe('textoDoAviso', () => {
     expect(t).toContain('46 min');
     expect(t).toContain('clínica parada ou captura quebrada');
     expect(t).not.toMatch(/a captura (quebrou|est[áa] quebrada)/i);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A RECALIBRAÇÃO de 21/12/2026. O limiar de 45 min disparava 11 vezes por dia
+// útil durante um mês inteiro, inclusive em dias de tráfego perfeito, e foi
+// isso que fez um apagão de dez dias passar despercebido na mesma DM.
+// ---------------------------------------------------------------------------
+
+describe('calibração do limiar', () => {
+  it('fica ACIMA do p99 medido do intervalo entre DMs de paciente', () => {
+    // p99 = 57 min, em 4.579 intervalos de 40 dias úteis saudáveis. Um limiar
+    // abaixo disso dispara em dia normal por construção.
+    const P99_MEDIDO_MIN = 57;
+    expect(SILENCIO_SUSPEITO_MS / 60_000).toBeGreaterThan(P99_MEDIDO_MIN);
+  });
+
+  it('não silencia a ponto de perder o dia: no máximo meio expediente', () => {
+    expect(SILENCIO_SUSPEITO_MS / 60_000).toBeLessThanOrEqual(240);
+  });
+});
+
+describe('textoDoAviso com placar', () => {
+  it('sem placar, mantém a dúvida honesta', () => {
+    expect(textoDoAviso(200)).toContain('Pode ser');
+  });
+
+  it('com perda, afirma que não é só clínica parada', () => {
+    const t = textoDoAviso(200, { legiveis: 3, perdidas: 40, janelaMin: 30 });
+    expect(t).toContain('40');
+    expect(t).toContain('não é só clínica parada');
+    expect(t).not.toContain('Pode ser clínica parada ou captura quebrada');
+  });
+
+  it('com mensagem chegando e abrindo, aponta a clínica', () => {
+    const t = textoDoAviso(200, { legiveis: 12, perdidas: 0, janelaMin: 30 });
+    expect(t).toContain('o canal está íntegro');
+    expect(t).toContain('Provavelmente é a clínica');
+  });
+
+  // ⛔ O caso que quase virou um alarme que tranquiliza errado: zero e zero é
+  // o placar do socket mudo, que foi o estado medido na VM no dia do apagão.
+  it('com zero e zero, NÃO afirma que o canal está íntegro', () => {
+    const t = textoDoAviso(200, { legiveis: 0, perdidas: 0, janelaMin: 30 });
+    expect(t).not.toContain('íntegro');
+    expect(t).not.toContain('Provavelmente é a clínica');
+    expect(t).toContain('não entregou evento nenhum');
+    expect(t).toContain('conexão muda');
   });
 });

@@ -83,7 +83,10 @@ import { primeiraVez } from '../janela-de-ids.js';
 import { janelaDaLara, wantsSoForaDoExpediente } from '../expediente.js';
 import { logger } from '../logger.js';
 import { PrimeiroOpen } from '../primeiro-open.js';
-import { VigiaDeDescriptografia } from '../vigia-descriptografia.js';
+import {
+  VigiaDeDescriptografia,
+  type PlacarDeEntrada,
+} from '../vigia-descriptografia.js';
 import type {
   Channel,
   OnInboundMessage,
@@ -297,6 +300,18 @@ export class WhatsAppChannel implements Channel {
    * descriptografia é da sessão, não do número que mandou.
    */
   private readonly vigia = new VigiaDeDescriptografia();
+
+  /**
+   * O placar de entrada desta instância. Ver `vigia-descriptografia.ts`.
+   *
+   * ⚠️ POR INSTÂNCIA, e é o ponto. O aviso de 22/10/2026 nomeia a secundária
+   * (`whatsapp_atendimento-dra-marina`) e a DM da Marina está na principal —
+   * um número só somaria as duas e esconderia a que quebrou atrás da que
+   * funciona.
+   */
+  placarDeEntrada(agora: number = Date.now()): PlacarDeEntrada {
+    return this.vigia.placar(agora);
+  }
   /**
    * A continuação do `connect()`. Mora aqui, e não num parâmetro de
    * `connectInternal`, porque a reconexão esquecia de repassá-la — ver
@@ -555,7 +570,7 @@ export class WhatsAppChannel implements Channel {
       for (const m of messages) {
         const id = m.key.id || '';
         if (m.message) {
-          this.vigia.chegou(id);
+          this.vigia.chegou(id, agora);
           continue;
         }
         this.vigia.falhou(

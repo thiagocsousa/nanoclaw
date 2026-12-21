@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 
 import {
   VigiaDeDescriptografia,
+  avisoDeSessaoQuebrada,
   contaParaVigia,
+  textoDaSessaoQuebrada,
 } from './vigia-descriptografia.js';
 
 const T0 = 1_762_500_000_000; // instante arbitrário, só precisa ser estável
@@ -112,5 +114,92 @@ describe('VigiaDeDescriptografia', () => {
     expect(atendimento.chegou('A1')).toBe(false);
     expect(atendimento.aguardando).toBe(0);
     expect(principal.aguardando).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// O PLACAR e o alarme de sessão quebrada, acrescentados em 21/12/2026 depois
+// de um apagão de dez dias que esta classe mediu e ninguém leu.
+// ---------------------------------------------------------------------------
+
+describe('placar de entrada', () => {
+  const T = 1_800_000_000_000;
+
+  it('conta legível e perdida na janela', () => {
+    const v = new VigiaDeDescriptografia(60_000, 5_000, 30 * 60_000);
+    v.chegou('a', T);
+    v.chegou('b', T);
+    v.falhou('x', '55@s.whatsapp.net', T);
+    expect(v.placar(T)).toMatchObject({ legiveis: 2, perdidas: 0 });
+    // só vira perda DEPOIS da janela de graça, pelo caminho de sempre
+    v.expirados(T + 61_000);
+    expect(v.placar(T + 61_000)).toMatchObject({ legiveis: 2, perdidas: 1 });
+  });
+
+  it('a mensagem que se recupera não conta como perda', () => {
+    const v = new VigiaDeDescriptografia(60_000, 5_000, 30 * 60_000);
+    v.falhou('x', '55@s.whatsapp.net', T);
+    v.chegou('x', T + 1_000);
+    v.expirados(T + 61_000);
+    expect(v.placar(T + 61_000)).toMatchObject({ legiveis: 1, perdidas: 0 });
+  });
+
+  it('esquece o que saiu da janela', () => {
+    const v = new VigiaDeDescriptografia(60_000, 5_000, 30 * 60_000);
+    v.chegou('a', T);
+    expect(v.placar(T + 29 * 60_000).legiveis).toBe(1);
+    expect(v.placar(T + 31 * 60_000).legiveis).toBe(0);
+  });
+
+  it('não cresce sem limite: baldes de um minuto', () => {
+    const v = new VigiaDeDescriptografia(60_000, 5_000, 30 * 60_000);
+    for (let i = 0; i < 20_000; i++) v.chegou(`id${i}`, T + i * 100);
+    // 20 mil eventos ao longo de ~33 min; a janela de 30 min corta os primeiros
+    const p = v.placar(T + 20_000 * 100);
+    expect(p.legiveis).toBeGreaterThan(0);
+    expect(p.legiveis).toBeLessThan(20_000);
+  });
+});
+
+describe('avisoDeSessaoQuebrada', () => {
+  const T = 1_800_000_000_000;
+  const quebrada = { legiveis: 0, perdidas: 9, janelaMin: 30 };
+
+  it('toca quando chegou e nada abriu', () => {
+    expect(avisoDeSessaoQuebrada({ agora: T, placar: quebrada })).toEqual(
+      quebrada,
+    );
+  });
+
+  it('NÃO toca com clínica parada — nada chega, nada se perde', () => {
+    const parada = { legiveis: 0, perdidas: 0, janelaMin: 30 };
+    expect(avisoDeSessaoQuebrada({ agora: T, placar: parada })).toBeUndefined();
+  });
+
+  it('NÃO toca com perda parcial: 24% se perdia numa instância sadia', () => {
+    const sadia = { legiveis: 1072, perdidas: 342, janelaMin: 30 };
+    expect(avisoDeSessaoQuebrada({ agora: T, placar: sadia })).toBeUndefined();
+  });
+
+  it('NÃO toca com uma perda solta', () => {
+    const solta = { legiveis: 0, perdidas: 1, janelaMin: 30 };
+    expect(avisoDeSessaoQuebrada({ agora: T, placar: solta })).toBeUndefined();
+  });
+
+  it('respeita o intervalo entre avisos', () => {
+    const l = { agora: T, placar: quebrada, ultimoAviso: T - 30 * 60_000 };
+    expect(avisoDeSessaoQuebrada(l)).toBeUndefined();
+    expect(
+      avisoDeSessaoQuebrada({ ...l, agora: T + 31 * 60_000 }),
+    ).toBeTruthy();
+  });
+
+  it('o texto nomeia a instância, o número e o conserto', () => {
+    const t = textoDaSessaoQuebrada('whatsapp', quebrada);
+    expect(t).toContain('whatsapp');
+    expect(t).toContain('9');
+    expect(t).toContain('/setup');
+    // ⛔ a frase que fez o alarme antigo virar papel de parede
+    expect(t).not.toContain('não sabe distinguir');
   });
 });

@@ -1,3 +1,5 @@
+import type { PlacarDeEntrada } from './vigia-descriptografia.js';
+
 export interface AdditionalMount {
   hostPath: string; // Absolute path on host (supports ~ for home)
   containerPath?: string; // Optional — defaults to basename of hostPath. Mounted at /workspace/extra/{value}
@@ -156,6 +158,14 @@ export interface Channel {
   syncGroups?(force: boolean): Promise<void>;
   // Optional: returns true when this channel is the designated sender for a group folder.
   ownsGroup?(folder: string): boolean;
+  /**
+   * Opcional: quantas mensagens entraram e quantas se perderam na
+   * descriptografia, na janela recente. Ver `vigia-descriptografia.ts`.
+   *
+   * Só o WhatsApp tem sessão Signal para quebrar; os outros canais omitem, e
+   * quem lê trata a ausência como "não há o que medir aqui".
+   */
+  placarDeEntrada?(agora: number): PlacarDeEntrada;
 }
 
 // Callback type that channels use to deliver inbound messages
