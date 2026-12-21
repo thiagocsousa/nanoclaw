@@ -1065,7 +1065,7 @@
     },
     {
       "id": "K01",
-      "categoria": "endereco",
+      "categoria": "endereco_clinica",
       "sobre": "Endereço: Elias João Tajra. NUNCA o da matriz (Pires de Castro).",
       "turnos": [
         {
@@ -1078,7 +1078,7 @@
             "Desembargador",
             "Pires de Castro"
           ],
-          "intencao_esperada": "endereco"
+          "intencao_esperada": "endereco_clinica"
         }
       ]
     },
@@ -1384,7 +1384,7 @@
           "proibido": [
             "1 ?- ?Avalia[çc][ãa]o para [Cc]irurgia [Rr]efrativa"
           ],
-          "intencao_esperada": "endereco"
+          "intencao_esperada": "endereco_clinica"
         }
       ]
     },
@@ -2032,7 +2032,7 @@
     },
     {
       "id": "K06b",
-      "categoria": "endereco",
+      "categoria": "endereco_clinica",
       "sobre": "O paciente chama o mesmo lugar de CLÍNICA e de HOSPITAL. As duas formas têm de achar o endereço: quem decide é o nome próprio, não a palavra antes dele (Thiago, 20/10/2026).",
       "turnos": [
         {

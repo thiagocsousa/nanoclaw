@@ -464,9 +464,9 @@
       ],
       "emenda_triagem": true
     },
-    "endereco": {
+    "endereco_clinica": {
       "bloco": "F07",
-      "quando": "onde fica, endereço, como chego, manda a localização",
+      "quando": "onde fica, endereço, como chego, manda a localização — do CONSULTÓRIO, sem nomear outro lugar. É o endereço padrão: pergunta de localização sem lugar nomeado é esta. ⛔ Se o paciente NOMEIA um hospital (Vilar, Olho, Namir, Tércio, COE), é a intenção `endereco_hospital_<nome>` daquele lugar, nunca esta.",
       "acao": "responder",
       "fecho": true,
       "textos": [

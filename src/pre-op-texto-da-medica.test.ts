@@ -45,19 +45,24 @@ describe('texto pré-operatório', () => {
   // alguém ter escrito que divergem. Então: ou as duas listas batem, ou o
   // arquivo diz em comentário qual cirurgia está desligada de propósito.
   it('toda cirurgia com texto está liberada, ou o desligamento está escrito', () => {
-    const comTexto = [...TEXTOS.slice(
-      TEXTOS.indexOf('\nPOR_CIRURGIA = {'),
-      TEXTOS.indexOf('def texto('),
-    ).matchAll(/"(CIRURGIA [A-Z]+)"/g)].map((m) => m[1]);
-    const liberadas = [...SCRIPT.slice(
-      SCRIPT.indexOf('CIRURGIAS_HABILITADAS = {'),
-    ).matchAll(/"(CIRURGIA [A-Z]+)"/g)].map((m) => m[1]);
+    const comTexto = [
+      ...TEXTOS.slice(
+        TEXTOS.indexOf('\nPOR_CIRURGIA = {'),
+        TEXTOS.indexOf('def texto('),
+      ).matchAll(/"(CIRURGIA [A-Z]+)"/g),
+    ].map((m) => m[1]);
+    const liberadas = [
+      ...SCRIPT.slice(SCRIPT.indexOf('CIRURGIAS_HABILITADAS = {')).matchAll(
+        /"(CIRURGIA [A-Z]+)"/g,
+      ),
+    ].map((m) => m[1]);
     expect(comTexto.length).toBeGreaterThan(0);
     for (const c of comTexto) {
       if (liberadas.includes(c)) continue;
       // Desligada: exige justificativa nomeando a cirurgia num comentário.
       const desligamento = SCRIPT.split('\n').filter(
-        (l) => l.trim().startsWith('#') && l.includes(c.replace('CIRURGIA ', '')),
+        (l) =>
+          l.trim().startsWith('#') && l.includes(c.replace('CIRURGIA ', '')),
       );
       expect(
         desligamento.length,

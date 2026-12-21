@@ -534,3 +534,52 @@ describe('agradece_fecha vs dispensa_convite', () => {
     );
   });
 });
+
+/**
+ * ⛔ NOME DE INTENÇÃO QUE É PREFIXO DE UMA FAMÍLIA.
+ *
+ * Em 21/12/2026 o log de produção tinha 88 rebaixamentos para `DESCONHECIDO`,
+ * e 16 eram nome inventado pelo modelo. O campeão, com 7, era
+ * `endereco_clinica` — que NÃO EXISTIA: o nome real era `endereco`, pelado,
+ * convivendo no mesmo catálogo com `endereco_hospital_vilar`, `_olho`,
+ * `_namir`, `_tercio` e `_coe`.
+ *
+ * O modelo não deixou de ler a lista. Ele seguiu a convenção que a lista
+ * ENSINA: cinco irmãos dizem que endereço se nomeia `endereco_<lugar>`, então
+ * o endereço do consultório seria `endereco_clinica`. Rebaixar vira escalada
+ * para humano, então o custo é real.
+ *
+ * Já havia um comentário sobre isto em `executor.ts`, de uma vez anterior:
+ * "Ele inventou o nome exatamente como o prompt avisava que aconteceria". A
+ * resposta na época foi injetar a lista no prompt. A lista ESTÁ injetada, e o
+ * nome continuou sendo inventado — porque o problema nunca foi ele não ver a
+ * lista, foi a lista se contradizer.
+ *
+ * ⚠️ A propriedade é estreita de propósito: prefixo de DOIS OU MAIS irmãos
+ * CLASSIFICÁVEIS. Ser prefixo de um só não basta — `audio`/`audio_escala` e
+ * `preco_cirurgia`/`preco_cirurgia_refrativa` têm essa forma e nunca geraram
+ * nome inventado, e no caso do preço é o host que faz a troca, de propósito.
+ * E irmão `so_do_host` não conta: o modelo não pode escolher, então ele não
+ * ensina convenção nenhuma. Com os dois cortes, a regra acusa o `endereco` e
+ * mais ninguém — que era exatamente o caso a pegar.
+ */
+describe('nome de intenção não ensina convenção que ela própria quebra', () => {
+  it('nenhum id classificável é prefixo de 2+ irmãos classificáveis', () => {
+    const classificaveis = Object.entries(TABELA.intencoes)
+      .filter(([nome, d]) => nome !== 'DESCONHECIDO' && d.so_do_host !== true)
+      .map(([nome]) => nome);
+
+    const culpados = classificaveis
+      .map((a) => ({
+        pai: a,
+        filhos: classificaveis.filter((b) => b !== a && b.startsWith(`${a}_`)),
+      }))
+      .filter((x) => x.filhos.length >= 2);
+
+    expect(
+      culpados.map((c) => `${c.pai} <- ${c.filhos.join(', ')}`),
+      'id pelado convivendo com uma família que ensina outra convenção: ' +
+        'ou renomeie o pelado para seguir a família, ou funda a família',
+    ).toEqual([]);
+  });
+});
