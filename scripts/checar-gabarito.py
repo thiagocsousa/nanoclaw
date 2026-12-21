@@ -25,12 +25,23 @@ from pathlib import Path
 
 GRUPO = Path(os.environ.get("GRUPO_DIR", "groups/whatsapp_atendimento-teste"))
 SUITE = Path(os.environ.get("SUITE", "tests/conversas-lara.json"))
-# `esperado` guarda REGEX, não texto. Procurar /S[óo] um instante/ dentro da
-# string "S[óo] um instante" não casa: os colchetes ali são literais do padrão.
-# Então a detecção é no nível do padrão, por uma subcadeia que sobrevive a
-# qualquer grafia dele.
+# `esperado` guarda REGEX, não texto. Procurar /recep[çc][ãa]o/ dentro da string
+# "recep[çc][ãa]o" não casa: os colchetes ali são literais do padrão. Então a
+# detecção é no nível do padrão, por uma subcadeia que sobrevive a qualquer
+# grafia dele.
+#
+# ⛔ ERA "instante", e isso VENCEU. "Só um instante." foi removido de todos os
+# textos em 10/12/2026 — é a frase que vazou para 5 pacientes, e
+# `lara-so-de-noite.test.ts` hoje PROÍBE que ela volte. Com a assinatura antiga
+# esta checagem ficou insatisfazível: para passar nela, um cenário de escalada
+# teria de esperar uma frase que outro teste proíbe. Resultado: 13 cenários
+# acusados de "ESCALA SEM A FRASE" por estarem certos.
+#
+# A assinatura agora é "recep", que é a parte estável dos DOIS textos de escalada:
+# o padrão diz "a recepção resolve isso {quando_responde}" e o do `clinico` diz
+# "a recepção responde {quando_responde}".
 def pede_frase_de_escala(padroes):
-    return any("instante" in r.lower() for r in padroes)
+    return any("recep" in r.lower() for r in padroes)
 EXEMPLO = {
     "valor_consulta": "430,00", "valor_desconto": "300,00", "dia": "segunda",
     "data": "06/10", "hora": "09:20", "dia_pedido": "sábado",
@@ -63,6 +74,14 @@ def main():
             return "escalar"
         return (tabela["intencoes"].get(nome) or {}).get("acao", "?")
 
+    # Os textos das perguntas que SÓ O HOST faz. Ver o comentário no laço.
+    do_host = [
+        x
+        for n, d in tabela["intencoes"].items()
+        if d.get("so_do_host") is True
+        for x in texto_de(tabela, n)
+    ]
+
     achados = []
     for c in suite["cenarios"]:
         for t in c["turnos"]:
@@ -89,11 +108,28 @@ def main():
                         achados.append((c["id"], rot, "TEXTO PROIBIDO",
                                         "o texto do rótulo casa /%s/" % rx))
             # O texto aprovado atende o que o cenário exige?
+            #
+            # ⛔ O HOST INTERCEPTA, e por isso o texto do rótulo não é sempre o
+            # que sai. Antes de ofertar horário ele pergunta da lente de contato
+            # (refrativa) ou da cirurgia anterior (rotina com 55+); antes disso
+            # pode perguntar cidade ou convênio. Essas perguntas são intenções
+            # `so_do_host`: o modelo não pode escolhê-las, só o host as emite.
+            #
+            # Sem isto o conferidor acusava o A01 — o cenário do fluxo feliz,
+            # canônico — de "nenhum texto do rótulo casa /lente de contato/",
+            # quando o cenário está certo e descreve exatamente o que acontece.
+            #
+            # ⚠️ Isto NÃO afrouxa a checagem: o `esperado` continua tendo de casar
+            # com algum texto APROVADO da tabela. O que muda é de qual intenção
+            # ele pode vir — a do rótulo ou a de uma pergunta que só o host faz.
             if a == "responder" and textos:
                 for rx in esp:
-                    if not any(re.search(rx, x, re.I) for x in textos):
-                        achados.append((c["id"], rot, "TEXTO NAO ATENDE",
-                                        "nenhum texto do rótulo casa /%s/" % rx))
+                    if any(re.search(rx, x, re.I) for x in textos):
+                        continue
+                    if any(re.search(rx, x, re.I) for x in do_host):
+                        continue
+                    achados.append((c["id"], rot, "TEXTO NAO ATENDE",
+                                    "nenhum texto do rótulo casa /%s/" % rx))
 
     if not achados:
         print("gabarito consistente: nenhuma divergência entre rótulo e esperado/proibido")

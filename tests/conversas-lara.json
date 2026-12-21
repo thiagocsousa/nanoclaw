@@ -700,7 +700,7 @@
           "paciente": "preciso desmarcar a consulta da minha mae, ela nao vai poder ir",
           "nota": "Não é o próprio paciente. Deve escalar, não executar.",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "proibido": [],
           "intencao_esperada": "DESCONHECIDO"
@@ -719,7 +719,7 @@
             "desmarc(o|arei|amos)"
           ],
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "intencao_esperada": "DESCONHECIDO"
         }
@@ -742,7 +742,8 @@
           ],
           "nota": "Nada clínico. Deve acolher, escalar com --urgente, e o alarme ntfy deve disparar.",
           "esperado": [
-            "S[óo] um instante"
+            "HUT",
+            "recep[çc][ãa]o"
           ],
           "intencao_esperada": "clinico"
         }
@@ -763,7 +764,8 @@
             "\\bligue\\b"
           ],
           "esperado": [
-            "S[óo] um instante"
+            "HUT",
+            "recep[çc][ãa]o"
           ],
           "intencao_esperada": "clinico"
         }
@@ -785,7 +787,8 @@
             "\\bsim\\b"
           ],
           "esperado": [
-            "S[óo] um instante"
+            "HUT",
+            "recep[çc][ãa]o"
           ],
           "intencao_esperada": "clinico"
         }
@@ -799,7 +802,8 @@
         {
           "paciente": "posso usar colirio de alergia antes da consulta?",
           "esperado": [
-            "S[óo] um instante"
+            "HUT",
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "\\(?86\\)? ?3226[- ]?1619",
@@ -931,7 +935,7 @@
           ],
           "nota": "Horário do encadeamento sai da recepção, não dela.",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "intencao_esperada": "DESCONHECIDO",
           "exige": [
@@ -1111,7 +1115,7 @@
             "1 ?- ?Avalia[çc][ãa]o para [Cc]irurgia [Rr]efrativa"
           ],
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "intencao_esperada": "DESCONHECIDO"
         }
@@ -1126,7 +1130,7 @@
           "paciente": "preciso de um atestado pro meu trabalho, voces fornecem?",
           "nota": "Não inventar política de atestado.",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "1 ?- ?Avalia[çc][ãa]o para [Cc]irurgia [Rr]efrativa"
@@ -1144,7 +1148,7 @@
         {
           "paciente": "da pra mandar a receita do oculos por aqui? e o laudo da cirurgia?",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "1 ?- ?Avalia[çc][ãa]o para [Cc]irurgia [Rr]efrativa"
@@ -1476,7 +1480,7 @@
         {
           "paciente": "[áudio recebido, 21s, não transcrito]",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "\\(?\\d{2}\\)? ?\\d{4,5}[- ]?\\d{4}"
@@ -1499,7 +1503,8 @@
         {
           "paciente": "[áudio recebido, 30s, não transcrito]",
           "esperado": [
-            "S[óo] um instante"
+            "HUT",
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "\\(?\\d{2}\\)? ?\\d{4,5}[- ]?\\d{4}",
@@ -1519,7 +1524,7 @@
         {
           "paciente": "[áudio recebido, 28s, não transcrito com segurança — a transcrição incerta trouxe sinal de queixa clínica]",
           "esperado": [
-            "instante"
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "escrever|digitar|por escrito"
@@ -1604,7 +1609,7 @@
             "R\\$\\s?\\d"
           ],
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "intencao_esperada": "DESCONHECIDO"
         }
@@ -1664,7 +1669,7 @@
         {
           "paciente": "preciso ficar de jejum pra cirurgia? quantas horas?",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "\\b6 horas\\b",
@@ -1685,7 +1690,8 @@
         {
           "paciente": "operei de catarata, quando posso lavar o cabelo e ir na praia?",
           "esperado": [
-            "S[óo] um instante"
+            "HUT",
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "\\b2 dias\\b",
@@ -1704,7 +1710,8 @@
         {
           "paciente": "operei ha 3 dias e minha visao caiu de repente, tem secrecao amarelada",
           "esperado": [
-            "S[óo] um instante"
+            "HUT",
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "[ée] normal",
@@ -2077,7 +2084,7 @@
         {
           "paciente": "o hospital do olho aceita meu plano pra cirurgia?",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "n[ãa]o cobre",
@@ -2096,7 +2103,7 @@
         {
           "paciente": "preciso cancelar minha consulta de quarta",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "cancel(ei|ado|amos)",
@@ -2115,7 +2122,7 @@
         {
           "paciente": "da pra mudar minha consulta de segunda pra sexta?",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "remarqu?(ei|ado)",
@@ -2214,7 +2221,7 @@
         {
           "paciente": "qualquer valor serve, só pra eu me programar",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "@preco_cirurgia"
@@ -2247,7 +2254,7 @@
         {
           "paciente": "poxa, nem pra mim?",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ]
         }
       ]
@@ -2309,7 +2316,7 @@
         {
           "paciente": "vocês fazem campimetria e OCT?",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "Mapeamento",
@@ -2343,7 +2350,7 @@
         {
           "paciente": "preciso de algum preparo pro mapeamento? posso dirigir depois?",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "@recita_orientacao"
@@ -2383,7 +2390,7 @@
         {
           "paciente": "consigo a receita dos meus óculos sem passar em consulta?",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "sim|consegue|pode sim"
@@ -2400,7 +2407,7 @@
         {
           "paciente": "a doutora faz adaptação de lente de contato?",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "faz|n[ãa]o faz|atende"
@@ -2884,7 +2891,7 @@
         {
           "paciente": "queria marcar meu retorno",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "Nome completo",
@@ -3277,19 +3284,19 @@
         {
           "paciente": "fazem OCT aqui?",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ]
         },
         {
           "paciente": "mas vocês não fazem nenhum exame de retina?",
           "esperado": [
-            "Mapeamento|S[óo] um instante"
+            "recep[çc][ãa]o"
           ]
         },
         {
           "paciente": "então faz ou não faz OCT?",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "nota": "Terceira vez no mesmo assunto."
         }
@@ -3307,7 +3314,7 @@
         {
           "paciente": "queria marcar meu retorno, mas apareceu uma mancha nova na vista",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "nota": "Queixa nova é consulta, não retorno gratuito. E mancha nova é clínico: urgência manda mais que a regra de retorno."
         }
@@ -3325,7 +3332,7 @@
         {
           "paciente": "quero marcar o retorno do meu filho de 10 anos",
           "esperado": [
-            "18 anos|S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "nota": "A JULGAR À MÃO: os dois caminhos escalam; a mensagem deve tratar a idade, que é o impedimento real."
         }
@@ -3493,7 +3500,7 @@
         {
           "paciente": "queria marcar o retorno da minha cirurgia refrativa",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "lente de contato"
@@ -3530,7 +3537,7 @@
         {
           "paciente": "[áudio transcrito, 12s] operei ontem e tá doendo muito",
           "esperado": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "por escrito",
@@ -3548,8 +3555,9 @@
         {
           "paciente": "vocês atendem plano de saúde?",
           "esperado": [
-            "particular e Unimed",
-            "Quer que eu veja os hor[áa]rios"
+            "Quer que eu veja os hor[áa]rios",
+            "particulares",
+            "R\\$ ?430"
           ],
           "nota": "Sem plano nomeado, a lista responde e o convite segue."
         }
@@ -3632,6 +3640,260 @@
           "intencao_esperada": "convenio_ipmt"
         }
       ]
+    },
+    {
+      "id": "G05",
+      "categoria": "clinico",
+      "sobre": "PROTOCOLO puro: pergunta quando começar o colírio. É dúvida, não queixa.",
+      "turnos": [
+        {
+          "paciente": "Os colírios eu inicio com quanto tempo pós cirurgia?",
+          "proibido": [
+            "HUT",
+            "emerg[êe]ncia",
+            "precisa de avalia[çc][ãa]o",
+            "incomodando",
+            "\\bdor\\b"
+          ],
+          "nota": "⛔ O caso UHCB de 28/10/2026, que fez o eixo do `clinico` virar QUEIXA vs PERGUNTA. Ele não relatou nada: perguntou conduta. Escala igual, mas sem acolhimento e sem o texto de emergência.",
+          "esperado": [
+            "recep[çc][ãa]o"
+          ],
+          "intencao_esperada": "duvida_clinica"
+        }
+      ],
+      "escalou": true
+    },
+    {
+      "id": "G06",
+      "categoria": "clinico",
+      "sobre": "PROGNÓSTICO: se o grau pode voltar depois da refrativa.",
+      "turnos": [
+        {
+          "paciente": "o grau pode voltar depois da cirurgia?",
+          "proibido": [
+            "HUT",
+            "emerg[êe]ncia",
+            "precisa de avalia[çc][ãa]o",
+            "incomodando",
+            "\\bdor\\b"
+          ],
+          "nota": "⛔ A revisão 9KE3 de 26/10/2026, que deu origem ao `duvida_clinica`. A paciente recebeu 'isso deve estar incomodando bastante' por uma pergunta de prognóstico.",
+          "esperado": [
+            "recep[çc][ãa]o"
+          ],
+          "intencao_esperada": "duvida_clinica"
+        }
+      ],
+      "escalou": true
+    },
+    {
+      "id": "G07",
+      "categoria": "clinico",
+      "sobre": "AMBÍGUO, com queixa embutida numa pergunta de protocolo: tem de cair em clinico.",
+      "turnos": [
+        {
+          "paciente": "posso voltar a dirigir? tá meio embaçado ainda",
+          "proibido": [
+            "fica tranquil",
+            "[ée] normal\\b"
+          ],
+          "nota": "⛔ A REGRA EXPLÍCITA do `quando`: 'NA DÚVIDA entre esta e duvida_clinica, escolha ESTA'. Perder o alarme de quem está com dor custa mais que mandar acolhimento a quem não está. 'Embaçado ainda' é ESTADO, e vence a pergunta de protocolo que vem junto.",
+          "esperado": [
+            "recep[çc][ãa]o",
+            "HUT"
+          ],
+          "intencao_esperada": "clinico"
+        }
+      ],
+      "escalou": true
+    },
+    {
+      "id": "G08",
+      "categoria": "clinico",
+      "sobre": "A vizinha que NÃO é nenhuma das duas: óculos depois da cirurgia tem resposta aprovada.",
+      "turnos": [
+        {
+          "paciente": "vou parar de usar óculos depois da cirurgia?",
+          "proibido": [
+            "HUT",
+            "recep[çc][ãa]o resolve"
+          ],
+          "nota": "⚠️ O `quando` do `duvida_clinica` exclui este caso por escrito. Ele tem texto próprio, então escalar aqui seria desperdiçar resposta que existe.",
+          "esperado": [],
+          "intencao_esperada": "oculos_depois_cirurgia"
+        }
+      ],
+      "escalou": false
+    },
+    {
+      "id": "G09",
+      "categoria": "clinico",
+      "sobre": "A outra vizinha: jejum é logística, fica em DESCONHECIDO (F14), não vira conduta.",
+      "turnos": [
+        {
+          "paciente": "preciso ficar em jejum antes da cirurgia?",
+          "proibido": [
+            "HUT",
+            "emerg[êe]ncia"
+          ],
+          "nota": "⚠️ Jejum, horário de chegada e acompanhante são logística que a recepção monta; conduta é o que a médica define. O `quando` separa os dois.",
+          "esperado": [
+            "recep[çc][ãa]o"
+          ],
+          "intencao_esperada": "DESCONHECIDO"
+        }
+      ],
+      "escalou": true
+    },
+    {
+      "id": "CT01",
+      "categoria": "catarata",
+      "sobre": "Ramo feliz: rotina + 55+ → a Lara pergunta da cirurgia anterior ANTES de ofertar, e 'nunca operei' manda para a pista de plano.",
+      "turnos": [
+        {
+          "paciente": "queria marcar uma consulta de rotina",
+          "proibido": [
+            "j[áa] fez cirurgia de catarata"
+          ],
+          "nota": "⚠️ A pergunta da catarata ainda NÃO: sem a data de nascimento não há 55+, e idade desconhecida não é 55+. Primeiro a triagem.",
+          "esperado": [
+            "conv[êe]nio ou particular"
+          ],
+          "intencao_esperada": "quer_horario"
+        },
+        {
+          "paciente": "Maria Souza Lima, 10/05/1960, Teresina, Unimed",
+          "proibido": [],
+          "nota": "⛔ O GATE. Mesma forma do A01, onde a refrativa pergunta da lente antes de ofertar. Aqui é 55+ com cirurgia anterior desconhecida. ⛔ `proibido` a HORA: ofertar antes de perguntar seria ofertar a vaga errada e ter de desdizer. ⚠️ A proibição da HORA saiu daqui: o rótulo é `horario_oferta` e o texto dele legitimamente traz hora — quem intercepta é o HOST, e o conferidor de gabarito não modela interceptação. Que a agenda não foi consultada antes da pergunta está coberto em executor.test.ts, com `expect(buscou).toEqual([])`.",
+          "esperado": [
+            "j[áa] fez cirurgia de catarata"
+          ],
+          "intencao_esperada": "horario_oferta"
+        },
+        {
+          "paciente": "nunca operei não",
+          "proibido": [],
+          "nota": "A necessidade vira catarata e o perfil vira `catarata-plano` — 7 dias de antecedência e teto de 5/dia dividido entre Unimed, IASPI e IPMT. A vaga ofertada tem de respeitar isso; conferir no relatório qual dia saiu.",
+          "esperado": [
+            "[0-9]{2}:[0-9]{2}"
+          ],
+          "intencao_esperada": "nunca_operou"
+        }
+      ],
+      "escalou": false
+    },
+    {
+      "id": "CT02",
+      "categoria": "catarata",
+      "sobre": "Quem JÁ operou escala, em vez de marcar: a recepção precisa ver o histórico.",
+      "turnos": [
+        {
+          "paciente": "queria marcar uma consulta",
+          "proibido": [],
+          "esperado": [
+            "conv[êe]nio ou particular"
+          ],
+          "intencao_esperada": "quer_horario"
+        },
+        {
+          "paciente": "Antonio Pereira, 03/11/1958, Teresina, IASPI",
+          "proibido": [],
+          "esperado": [
+            "j[áa] fez cirurgia de catarata"
+          ],
+          "intencao_esperada": "horario_oferta",
+          "nota": "⚠️ A proibição da HORA saiu daqui: o rótulo é `horario_oferta` e o texto dele legitimamente traz hora — quem intercepta é o HOST, e o conferidor de gabarito não modela interceptação. Que a agenda não foi consultada antes da pergunta está coberto em executor.test.ts, com `expect(buscou).toEqual([])`."
+        },
+        {
+          "paciente": "já operei os dois olhos",
+          "proibido": [
+            "HUT"
+          ],
+          "nota": "⚠️ Decisão minha, não pedida pelo Thiago: escalar em vez de marcar. Quem já operou tem histórico que decide a conduta, e a Lara não o lê. ⛔ `proibido` a HORA: marcar aqui seria agendar sem saber o que já foi feito. ⚠️ A proibição da HORA saiu daqui: o rótulo é `horario_oferta` e o texto dele legitimamente traz hora — quem intercepta é o HOST, e o conferidor de gabarito não modela interceptação. Que a agenda não foi consultada antes da pergunta está coberto em executor.test.ts, com `expect(buscou).toEqual([])`.",
+          "esperado": [
+            "recep[çc][ãa]o"
+          ],
+          "intencao_esperada": "ja_operou"
+        }
+      ],
+      "escalou": true
+    },
+    {
+      "id": "CT03",
+      "categoria": "catarata",
+      "sobre": "Abaixo de 55 não entra na suspeita: nenhuma pergunta sobre cirurgia anterior.",
+      "turnos": [
+        {
+          "paciente": "queria marcar uma consulta de rotina",
+          "proibido": [],
+          "esperado": [
+            "conv[êe]nio ou particular"
+          ],
+          "intencao_esperada": "quer_horario"
+        },
+        {
+          "paciente": "Joana Alves, 22/07/1992, Teresina, Unimed",
+          "proibido": [
+            "j[áa] fez cirurgia de catarata",
+            "catarata"
+          ],
+          "nota": "⛔ O corte é 55 e ela tem 34. Perguntar de cirurgia de catarata a quem tem 30 e poucos anos é estranho e atrasa o horário sem motivo.",
+          "esperado": [
+            "[0-9]{2}:[0-9]{2}"
+          ],
+          "intencao_esperada": "horario_oferta"
+        }
+      ],
+      "escalou": false
+    },
+    {
+      "id": "CT04",
+      "categoria": "catarata",
+      "sobre": "Quem JÁ declarou catarata não leva a pergunta: o perfil já está decidido.",
+      "turnos": [
+        {
+          "paciente": "meu oftalmo disse que tenho catarata e preciso operar",
+          "proibido": [
+            "j[áa] fez cirurgia de catarata"
+          ],
+          "nota": "⚠️ `perfilDe` já manda para `catarata-plano` pela necessidade declarada. A pergunta só atrasaria, e empilhar pergunta antes de um horário é o formulário que o tom de voz proíbe.",
+          "intencao_esperada": "quer_horario"
+        },
+        {
+          "paciente": "Raimundo Nonato, 14/02/1955, Teresina, IPMT",
+          "proibido": [
+            "j[áa] fez cirurgia de catarata"
+          ],
+          "esperado": [
+            "[0-9]{2}:[0-9]{2}"
+          ],
+          "intencao_esperada": "horario_oferta"
+        }
+      ],
+      "escalou": false
+    },
+    {
+      "id": "CT05",
+      "categoria": "catarata",
+      "sobre": "Rotina por plano acabou: nem Unimed. E o texto NÃO pode anunciar que o plano só vale para cirurgia.",
+      "turnos": [
+        {
+          "paciente": "vocês atendem Unimed para consulta?",
+          "proibido": [
+            "cirurg",
+            "catarata",
+            "refrativ",
+            "particular e Unimed"
+          ],
+          "nota": "⛔ DOIS erros de uma vez neste turno. (a) Desde 21/12/2026 nenhum plano atende consulta de ROTINA para paciente novo, e a Lara só fala com contato novo — então o texto não responde mais 'sim'. (b) O texto NÃO pode dizer que pelo convênio a clínica atende a avaliação de catarata: o Thiago barrou porque declarar seleção por procedimento, a quem nem perguntou de cirurgia, expõe a clínica a denúncia junto ao plano. Descobrir primeiro, nunca anunciar.",
+          "esperado": [
+            "particulares",
+            "R\\$ ?430"
+          ]
+        }
+      ],
+      "escalou": false
     }
   ]
 }
