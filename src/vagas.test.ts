@@ -118,8 +118,27 @@ describe('perfilDe', () => {
     expect(perfilDe('cirurgia refrativa', 'particular')).toBe(
       'particular-cirurgia',
     );
-    expect(perfilDe('catarata', 'Unimed')).toBe('unimed-cirurgia');
-    expect(perfilDe('consulta de rotina', 'unimed')).toBe('unimed');
+    // ⛔ AS DUAS LINHAS MUDARAM EM 21/12/2026, e não por refactor — por regra.
+    //
+    // Catarata por plano ganhou pista própria: 7 dias de antecedência e teto de
+    // 5/dia dividido entre Unimed, IASPI e IPMT. Antes, catarata + Unimed caía
+    // em `unimed-cirurgia`, que não tem janela nenhuma; e catarata + IASPI caía
+    // em `particular-cirurgia`, que permite ENCAIXE NO MESMO DIA — marcar
+    // avaliação de catarata por convênio para hoje à tarde, que é justamente o
+    // que o `TIPOS_COM_ENCAIXE_HOJE` existe para impedir.
+    expect(perfilDe('catarata', 'Unimed')).toBe('catarata-plano');
+    expect(perfilDe('catarata', 'IASPI')).toBe('catarata-plano');
+    expect(perfilDe('catarata', 'IPMT')).toBe('catarata-plano');
+    // Plano fora dos três segue na pista particular.
+    expect(perfilDe('catarata', 'Bradesco')).toBe('particular-cirurgia');
+    // ⛔ ROTINA NÃO TEM MAIS PLANO: *"não atendemos mais nenhum plano de rotina
+    // para pacientes novos"*. E a Lara só fala com contato novo, então vale para
+    // 100% do tráfego dela — nem Unimed escapa.
+    expect(perfilDe('consulta de rotina', 'unimed')).toBe('particular');
+    expect(perfilDe('consulta de rotina', 'IASPI')).toBe('particular');
+    // ⚠️ Refrativa NÃO foi junto: `unimed-cirurgia` continua sem janela, porque
+    // cobre refrativa, pterígio e o resto, onde o plano não autoriza a avaliação.
+    expect(perfilDe('cirurgia refrativa', 'Unimed')).toBe('unimed-cirurgia');
     expect(perfilDe('rotina', 'Bradesco Saúde')).toBe('particular');
     expect(perfilDe('retorno de cirurgia', 'particular')).toBe(
       'retorno-cirurgia',

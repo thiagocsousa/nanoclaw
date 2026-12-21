@@ -28,7 +28,11 @@
  * quando não consegue ler a agenda: "NÃO ofereça horário, escale".
  */
 
-import { ehUnimed, temPlano } from './convenio.js';
+import {
+  ehUnimed,
+  planoComCotaDeCatarata,
+  temPlano,
+} from './convenio.js';
 import fs from 'fs';
 import path from 'path';
 
@@ -112,6 +116,9 @@ export interface Vaga {
 const PERFIS = new Set([
   'particular-cirurgia',
   'unimed-cirurgia',
+  // Avaliação de catarata por plano: 7 dias de antecedência e teto de 5/dia
+  // dividido entre Unimed, IASPI e IPMT (Thiago, 21/12/2026).
+  'catarata-plano',
   'particular',
   'unimed',
   'retorno-cirurgia',
@@ -267,9 +274,36 @@ export function perfilDe(
   if (n.includes('retorno')) return cirurgico ? 'retorno-cirurgia' : 'retorno';
   // Sem convênio declarado não se escolhe entre unimed e particular.
   if (!convenio) return undefined;
+  // ⛔ CATARATA POR PLANO tem pista própria desde 21/12/2026.
+  //
+  // Antes: catarata + Unimed virava `unimed-cirurgia` (sem cota, sem os 7 dias)
+  // e catarata + IASPI virava `particular-cirurgia` — que permite ENCAIXE NO
+  // MESMO DIA. Marcar avaliação de catarata por IASPI para hoje à tarde é
+  // justamente o que o comentário do `TIPOS_COM_ENCAIXE_HOJE` diz que não pode:
+  // convênio exige autorização e conferência, que não se resolve em horas.
+  //
+  // ⚠️ Só CATARATA. `unimed-cirurgia` continua existindo e continua sem janela,
+  // porque cobre refrativa, pterígio e o resto — e naqueles o plano não é quem
+  // autoriza a avaliação.
+  if (cirurgico && n.includes('catarata') && planoComCotaDeCatarata(convenio))
+    return 'catarata-plano';
   if (cirurgico)
     return ehUnimed(convenio) ? 'unimed-cirurgia' : 'particular-cirurgia';
-  return ehUnimed(convenio) ? 'unimed' : 'particular';
+
+  // ⛔ ROTINA NÃO TEM MAIS PLANO (Thiago, 21/12/2026): *"não atendemos mais
+  // nenhum plano de rotina para pacientes novos, apenas antigos, que já passaram
+  // por consulta nos últimos 2 anos."*
+  //
+  // E a Lara só fala com contato NOVO, então isto vale para 100% do tráfego
+  // dela: rotina é particular, qualquer que seja o plano declarado. O desconto
+  // de rotina é para paciente ANTIGO, que a Lara não atende — quem trata antigo
+  // é a recepção, por decisão do Thiago no mesmo dia.
+  //
+  // ⚠️ O perfil `unimed` de rotina NÃO foi removido. Ele ficou inalcançável pela
+  // Lara, não morto: `iclinic_vagas.py --perfil unimed` segue sendo a ferramenta
+  // manual da recepção, e `PERFIS` é lista fechada cujo comentário avisa que
+  // perfil errado é horário inválido já prometido ao paciente.
+  return 'particular';
 }
 
 async function executa(

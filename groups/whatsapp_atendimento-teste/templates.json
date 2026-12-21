@@ -292,11 +292,11 @@
     },
     "convenio_consulta": {
       "bloco": "F04",
-      "quando": "pergunta sobre convênio para CONSULTA em dois casos: (a) genérica, sem nomear plano ('vocês atendem plano?', 'trabalham com convênio?'); (b) nomeando Unimed ou particular, que a clínica ATENDE, e aí o texto responde sim. ⛔ Plano nomeado que a clínica NÃO atende tem intenção própria: IASPI/IAPEP é convenio_iaspi, IPMT é convenio_ipmt, Intermed/Hapvida/Humana é convenio_bloqueado, e qualquer outro nome é convenio_nao_atendido. Responder a lista geral a quem nomeou o plano DELE faz a pessoa ter de deduzir sozinha que ficou de fora.",
+      "quando": "pergunta sobre convênio para CONSULTA, em dois casos: (a) genérica, sem nomear plano (\"vocês atendem plano?\", \"trabalham com convênio?\"); (b) nomeando Unimed ou particular. ⛔ MUDOU EM 21/12/2026: nenhum plano atende consulta de ROTINA para paciente novo, nem Unimed — o texto não responde mais \"sim\". Plano parcial nomeado tem intenção própria: IASPI/IAPEP é convenio_iaspi, IPMT é convenio_ipmt. Plano que a clínica não atende de jeito nenhum é convenio_bloqueado; os demais, convenio_nao_atendido. Cobertura de CIRURGIA é convenio_cirurgia.",
       "acao": "responder",
       "fecho": false,
       "textos": [
-        "Para consulta a gente atende particular e Unimed."
+        "As consultas de rotina com a Dra. Marina são particulares, no valor de R$ {valor_consulta}.\n\nPelo convênio, o que atendemos é a avaliação para cirurgia de catarata, que depende de indicação médica e da autorização do plano."
       ],
       "emenda_triagem": true
     },
@@ -751,6 +751,35 @@
       "fecho": false,
       "textos": [
         "Perfeito."
+      ]
+    },
+    "pergunta_ja_operou": {
+      "bloco": "F02d",
+      "quando": "NUNCA rotular isto: quem pergunta é o host, quando o paciente pede consulta de ROTINA, tem 55 anos ou mais e ainda não se sabe se já operou catarata. O rótulo do paciente para a resposta é ja_operou ou nunca_operou.",
+      "acao": "responder",
+      "fecho": false,
+      "so_do_host": true,
+      "textos": [
+        "Antes de eu ver os horários: você já fez cirurgia de catarata?"
+      ]
+    },
+    "ja_operou": {
+      "bloco": "F02d",
+      "quando": "responde que JÁ fez cirurgia de catarata, em um dos olhos ou nos dois: \"já operei\", \"fiz nos dois\", \"operei o direito\", \"já coloquei a lente\". ⛔ Só vale respondendo à pergunta do host; nunca rotular em outro contexto.",
+      "acao": "escalar",
+      "fecho": false,
+      "motivo_escalada": "já operou catarata: quem avalia o caso é a recepção",
+      "textos": [
+        "Entendi. Nesse caso prefiro que a recepção veja seu histórico antes de marcar, para você não precisar repetir nada. Já deixei sua mensagem registrada e eles resolvem isso {quando_responde}, a partir das 7h30."
+      ]
+    },
+    "nunca_operou": {
+      "bloco": "F02d",
+      "quando": "responde que NÃO fez cirurgia de catarata: \"nunca\", \"não\", \"ainda não\", \"nenhum olho\". ⛔ Só vale respondendo à pergunta do host; nunca rotular em outro contexto.",
+      "acao": "triagem",
+      "fecho": false,
+      "textos": [
+        "Certo."
       ]
     },
     "cobertura_no_hospital": {

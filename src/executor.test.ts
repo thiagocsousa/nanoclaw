@@ -201,6 +201,20 @@ const TABELA = {
       textos: ['São 3 dias sem usar a lente antes da consulta.'],
     },
     nao_usa_lente: { acao: 'triagem', textos: ['Perfeito.'] },
+    // O trio da suspeita de catarata (Thiago, 21/12/2026), com a mesma forma do
+    // trio da lente: o host PERGUNTA e o paciente responde uma das duas.
+    pergunta_ja_operou: {
+      so_do_host: true,
+      acao: 'responder',
+      textos: [
+        'Antes de eu ver os horários: você já fez cirurgia de catarata?',
+      ],
+    },
+    ja_operou: {
+      acao: 'escalar',
+      textos: ['Entendi, deixei registrado para a recepção ver seu histórico.'],
+    },
+    nunca_operou: { acao: 'triagem', textos: ['Certo.'] },
     pergunta_dia: {
       so_do_host: true,
       acao: 'responder',
@@ -603,14 +617,22 @@ describe('oferta de horário: quem vai à agenda é o host', () => {
     const r = await rodar(
       '{"intencao":"horario_oferta","confianca":0.95,"slots":{"necessidade":"rotina","convenio":"Unimed"}}',
     );
-    expect(buscou).toEqual([{ perfil: 'unimed', dia: undefined }]);
+    // ⛔ Era `perfil: 'unimed'`. Desde 21/12/2026 nenhum plano atende consulta
+    // de ROTINA para paciente novo, e a Lara só fala com contato novo — então
+    // rotina é particular mesmo declarando Unimed. Ver `perfilDe`.
+    expect(buscou).toEqual([{ perfil: 'particular', dia: undefined }]);
     expect(r?.acao).toBe('escalar');
     expect(r?.texto).not.toContain('{dia}');
   });
 
   it('intenção que não pede horário NÃO consulta a agenda', async () => {
     await rodar(
-      '{"intencao":"endereco","confianca":0.95,"slots":{"necessidade":"rotina","convenio":"Unimed"}}',
+      // ⚠️ `endereco_clinica`, não `endereco`: renomeado em 21/12/2026 porque o
+      // modelo inventava `endereco_clinica` 7x em produção, seguindo a convenção
+      // que o próprio catálogo ensina (`endereco_hospital_*`). Com o nome velho
+      // este teste media uma intenção INEXISTENTE — e passava, porque intenção
+      // inexistente também não consulta a agenda. Verde pelo motivo errado.
+      '{"intencao":"endereco_clinica","confianca":0.95,"slots":{"necessidade":"rotina","convenio":"Unimed"}}',
     );
     expect(buscou).toEqual([]);
   });
@@ -1706,6 +1728,21 @@ describe('dia e hora pedidos pelo paciente (Thiago, 19/10/2026)', () => {
 
   // ⚠️ No convênio a agenda manda: a hora pedida NÃO vai ao script, e o host
   // EXPLICA em vez de ignorar e oferecer o mesmo horário de novo.
+  //
+  // ⛔ O CASO MUDOU EM 21/12/2026. Era `necessidade: "rotina", convenio:
+  // "Unimed"`, que dava perfil `unimed`. Com a regra nova — nenhum plano atende
+  // rotina para paciente novo — aquilo virou `particular`, e particular PODE
+  // escolher a hora. O teste passou a medir o oposto do que o nome diz.
+  //
+  // A regra em si não mudou; mudou quem ainda é convênio. Hoje o caso vivo é a
+  // avaliação de catarata por plano (`catarata-plano`), e é ela que o teste usa.
+  //
+  // ⚠️ `cidade` entrou nos slots por isso: necessidade CIRÚRGICA faz o host
+  // perguntar a cidade antes de ir à agenda (F15 — quem vem de fora faz os
+  // exames no mesmo dia). Sem ela o turno devolve `pergunta_cidade` e a agenda
+  // nunca é consultada, e aí `buscou` fica vazio — o que fazia o `toBeUndefined`
+  // original passar POR VACUIDADE. Daí a asserção do perfil, que exige a busca
+  // ter acontecido de verdade.
   it('a hora pedida NÃO vale no convênio, e a Lara explica', async () => {
     const { esqueceSlots } = await import('./memoria-conversa.js');
     esqueceSlots(PASTA, JID);
@@ -1719,9 +1756,10 @@ describe('dia e hora pedidos pelo paciente (Thiago, 19/10/2026)', () => {
       },
     ];
     const r = await rodar(
-      '{"intencao":"horario_oferta","confianca":0.95,"slots":{"necessidade":"rotina","convenio":"Unimed","dia_pedido":"sexta","hora_pedida":"10h"}}',
+      '{"intencao":"horario_oferta","confianca":0.95,"slots":{"necessidade":"cirurgia de catarata","convenio":"Unimed","cidade":"Teresina","dia_pedido":"sexta","hora_pedida":"10h"}}',
       'pode ser sexta às 10h?',
     );
+    expect(buscou[0]?.perfil).toBe('catarata-plano');
     expect(buscou[0]?.hora).toBeUndefined();
     expect(r?.texto).toContain('seguem a agenda');
     expect(r?.texto).toContain('08:40');
@@ -4021,5 +4059,121 @@ describe('escalou e falou: a conversa passa a esperar gente (26/10/2026)', () =>
       'oi',
     );
     expect(b?.texto).toContain('Olá');
+  });
+});
+
+/**
+ * ⛔ SUSPEITA DE CATARATA EM QUEM PEDE ROTINA. (Thiago, 21/12/2026.)
+ *
+ * *"a pessoa pode colocar que é de rotina mas vai precisar de cirurgia de
+ * catarata, nesse caso tem que perguntar a idade, se for maior 55+ e nunca
+ * operou, provavelmente é intenção da catarata e podemos marcar por qualquer um
+ * dos 3 planos naquela janela de 7 dias."*
+ *
+ * A idade a triagem JÁ coleta — `nascimento` é um dos quatro campos. O que
+ * faltava era alguém lendo, e a pergunta da cirurgia anterior.
+ */
+describe('rotina com 55+ vira suspeita de catarata', () => {
+  const limpa = async () => {
+    const { esqueceSlots } = await import('./memoria-conversa.js');
+    esqueceSlots(PASTA, JID);
+    buscou.length = 0;
+    vagasFalsas = [
+      { data: '2027-01-15', dia_semana: 'sexta', inicio: '09:20', fim: '09:40' },
+    ];
+  };
+
+  it('pergunta da cirurgia anterior antes de oferecer horário', async () => {
+    await limpa();
+    const r = await rodar(
+      '{"intencao":"horario_oferta","confianca":0.95,"slots":' +
+        '{"necessidade":"rotina","convenio":"Unimed","cidade":"Teresina",' +
+        '"nome":"Maria","nascimento":"10/05/1960"}}',
+      'queria marcar uma consulta',
+    );
+    expect(r?.intencao).toBe('pergunta_ja_operou');
+    expect(r?.texto).toContain('catarata');
+    // ⛔ Não foi à agenda: perguntar DEPOIS de oferecer seria oferecer a vaga
+    // errada e ter de desdizer.
+    expect(buscou).toEqual([]);
+  });
+
+  it('"nunca operei" vira necessidade de catarata e pista de plano', async () => {
+    await limpa();
+    await rodar(
+      '{"intencao":"horario_oferta","confianca":0.95,"slots":' +
+        '{"necessidade":"rotina","convenio":"Unimed","cidade":"Teresina",' +
+        '"nome":"Maria","nascimento":"10/05/1960"}}',
+      'queria marcar uma consulta',
+    );
+    buscou.length = 0;
+    await rodar(
+      '{"intencao":"nunca_operou","confianca":0.95,"slots":{}}',
+      'nunca operei não',
+    );
+    const r = await rodar(
+      '{"intencao":"horario_oferta","confianca":0.95,"slots":{}}',
+      'pode ser',
+    );
+    expect(buscou[0]?.perfil).toBe('catarata-plano');
+    expect(r?.texto).toContain('09:20');
+  });
+
+  it('"já operei" escala, em vez de marcar', async () => {
+    await limpa();
+    await rodar(
+      '{"intencao":"horario_oferta","confianca":0.95,"slots":' +
+        '{"necessidade":"rotina","convenio":"Unimed","cidade":"Teresina",' +
+        '"nome":"Maria","nascimento":"10/05/1960"}}',
+      'queria marcar uma consulta',
+    );
+    buscou.length = 0;
+    const r = await rodar(
+      '{"intencao":"ja_operou","confianca":0.95,"slots":{}}',
+      'já operei os dois olhos',
+    );
+    expect(r?.acao).toBe('escalar');
+    expect(buscou).toEqual([]);
+  });
+
+  // ⛔ FALHA FECHADO: sem data de nascimento não há 55+, então não há pergunta e
+  // não há pista de plano. Inferir idade aqui marcaria paciente novo numa janela
+  // de plano a que não tem direito, e quem descobre é a recepção, no balcão.
+  it('sem a idade, segue rotina particular e nem pergunta', async () => {
+    await limpa();
+    const r = await rodar(
+      '{"intencao":"horario_oferta","confianca":0.95,"slots":' +
+        '{"necessidade":"rotina","convenio":"Unimed","cidade":"Teresina","nome":"Maria"}}',
+      'queria marcar uma consulta',
+    );
+    expect(r?.intencao).not.toBe('pergunta_ja_operou');
+    expect(buscou[0]?.perfil).toBe('particular');
+  });
+
+  // Quem tem menos de 55 não entra na suspeita, e não leva pergunta nenhuma.
+  it('abaixo de 55 não pergunta', async () => {
+    await limpa();
+    const r = await rodar(
+      '{"intencao":"horario_oferta","confianca":0.95,"slots":' +
+        '{"necessidade":"rotina","convenio":"Unimed","cidade":"Teresina",' +
+        '"nome":"Joana","nascimento":"10/05/1990"}}',
+      'queria marcar uma consulta',
+    );
+    expect(r?.intencao).not.toBe('pergunta_ja_operou');
+    expect(buscou[0]?.perfil).toBe('particular');
+  });
+
+  // ⚠️ Quem JÁ declarou catarata não é perguntado: `perfilDe` já o manda para a
+  // pista certa, e a pergunta só atrasaria o horário.
+  it('quem já declarou catarata não leva a pergunta', async () => {
+    await limpa();
+    const r = await rodar(
+      '{"intencao":"horario_oferta","confianca":0.95,"slots":' +
+        '{"necessidade":"cirurgia de catarata","convenio":"IASPI","cidade":"Teresina",' +
+        '"nome":"Maria","nascimento":"10/05/1960"}}',
+      'queria avaliar catarata',
+    );
+    expect(r?.intencao).not.toBe('pergunta_ja_operou');
+    expect(buscou[0]?.perfil).toBe('catarata-plano');
   });
 });

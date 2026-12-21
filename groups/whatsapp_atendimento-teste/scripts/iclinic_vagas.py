@@ -80,6 +80,26 @@ JANELAS_DE_CONSULTA = {
     4: [("08:00", "12:00")],   # sexta
 }
 CONVENIO_UNIMED = 74544
+CONVENIO_IASPI = 74546
+CONVENIO_IPMT = 74545
+
+# ⛔ QUAIS CONVÊNIOS ENCHEM A COTA, por PERFIL. (Thiago, 21/12/2026.)
+#
+# Até hoje havia uma cota só, de Unimed, contando apenas eventos com
+# `idTipoConvenio == 74544`. A regra nova põe a avaliação de catarata dos TRÊS
+# planos na mesma janela de 7 dias e no mesmo teto de 5/dia — e contar só Unimed
+# ali seria assimetria silenciosa: a cota barraria os três e só um a encheria.
+#
+# Os ids vêm de `cnn.NOME_DO_CONVENIO`, lido de `/tipo-convenio/lista` em
+# 24/10/2026. Não são chute.
+#
+# ⚠️ Por PERFIL, e não uma lista global, de propósito: o perfil `unimed` de
+# rotina mantém a cota só de Unimed, que é o que ele sempre mediu. Mudar aquilo
+# junto alteraria uma regra que ninguém pediu para mudar.
+CONVENIOS_DA_COTA = {
+    "unimed": {CONVENIO_UNIMED},
+    "catarata-plano": {CONVENIO_UNIMED, CONVENIO_IASPI, CONVENIO_IPMT},
+}
 # Não ocupam sala de consulta: solicitação é papel, cirurgia é no hospital.
 TIPOS_FORA_DA_SALA = {126596, 126578}
 TIPOS_DE_EXAME = {126581, 126595}
@@ -102,6 +122,14 @@ PERFIS = {
     "unimed-cirurgia":     ("unimed", False),
     "particular":          ("particular", False),
     "unimed":              ("unimed", True),
+    # ⛔ AVALIAÇÃO DE CATARATA POR PLANO (Thiago, 21/12/2026). Pista de consulta,
+    # sem encaixe hoje, 7 dias de antecedência e teto de 5/dia dividido entre
+    # Unimed, IASPI e IPMT — ver `CONVENIOS_DA_COTA`.
+    #
+    # ⚠️ É DIFERENTE de `unimed-cirurgia`, que não conta cota nem espera 7 dias.
+    # Aquele cobre cirurgia refrativa, pterígio e o resto; este é só catarata, e
+    # catarata é o caso em que o plano precisa autorizar antes.
+    "catarata-plano":      ("unimed", True),
     "retorno-cirurgia":    ("retorno-cirurgia", False),
     "retorno":             ("retorno", False),
     "exame":               ("exame", False),
@@ -139,6 +167,8 @@ ANTECEDENCIA_MINIMA_MIN = 120
 # combinado com o Thiago.
 MAX_DIAS_EXTRA = 2
 
+# ⚠️ O nome diz Unimed por história. Desde 21/12/2026 o mesmo número é o teto
+# da avaliação de catarata somando Unimed, IASPI e IPMT — ver `CONVENIOS_DA_COTA`.
 COTA_UNIMED_DIA = 5
 ANTECEDENCIA_UNIMED = 7          # dias
 
@@ -242,7 +272,12 @@ class Agenda:
 
 
 def ocupacao(eventos):
-    """(ocupados_consulta, ocupados_exame, n_unimed) a partir dos eventos da CNN.
+    """(ocupados_consulta, ocupados_exame, por_convenio) dos eventos da CNN.
+
+    ⚠️ O terceiro item era `n_unimed`, um inteiro. Virou contagem POR convênio em
+    21/12/2026, porque a cota deixou de ser de um plano só: a avaliação de
+    catarata divide um teto entre Unimed, IASPI e IPMT. Quem pergunta "quantos
+    enchem a cota?" agora soma os ids do seu perfil — ver `CONVENIOS_DA_COTA`.
 
     ⚠️ `travado` saiu da tupla. No iClinic o bloqueio era um STATUS (`bl`/`hd`)
     que vinha junto dos eventos; na CNN bloqueio é AUSÊNCIA de disponibilidade,
@@ -250,7 +285,7 @@ def ocupacao(eventos):
     fosse verdadeiro seria pior que não ter: daria a impressão de que o dia
     bloqueado está sendo checado.
     """
-    cons, exam, n_unimed = [], [], 0
+    cons, exam, por_convenio = [], [], {}
     for e in eventos:
         if e.get("status") in cnn.STATUS_SEM_VALOR:
             continue                      # cancelado/faltou: o horário está vago
@@ -270,9 +305,10 @@ def ocupacao(eventos):
             exam.append(par)
         else:
             cons.append(par)
-            if e.get("idTipoConvenio") == CONVENIO_UNIMED:
-                n_unimed += 1
-    return sorted(cons), sorted(exam), n_unimed
+            idc = e.get("idTipoConvenio")
+            if idc is not None:
+                por_convenio[idc] = por_convenio.get(idc, 0) + 1
+    return sorted(cons), sorted(exam), por_convenio
 
 
 # ------------------------------------------------------------------ vagas
@@ -315,7 +351,11 @@ def vagas_do_dia(eventos, d, pista, dur, hora, livres, minimo_hm=None):
         if not cabem:
             return [], "já passou da hora de encaixar hoje"
 
-    cons, exam, n_unimed = ocupacao(eventos)
+    cons, exam, por_convenio = ocupacao(eventos)
+    # Campo de diagnóstico: continua sendo a contagem de UNIMED, que é o que
+    # o nome `unimed_no_dia` diz. A cota, que agora pode somar três planos, é
+    # checada antes disto, em `main`.
+    n_unimed = por_convenio.get(CONVENIO_UNIMED, 0)
     # A ocupação continua servindo ao RANKING (o "buraco" que a vaga deixa) e à
     # cota Unimed. Ela não decide mais o que está livre — quem decide é a CNN.
     ocup = exam if pista == "exame" else cons
@@ -446,9 +486,15 @@ def main():
             falhou_leitura = True
             continue
         if conta_cota:
-            _, _, n_unimed = ocupacao(ev)
-            if n_unimed >= COTA_UNIMED_DIA:
-                recusas.append((ds, f"cota Unimed cheia ({n_unimed}/{COTA_UNIMED_DIA})"))
+            _, _, por_conv = ocupacao(ev)
+            # Os convênios que enchem a cota DESTE perfil. O fallback é Unimed
+            # só — se alguém criar um perfil com cota e esquecer de declarar
+            # quais planos a enchem, o comportamento é o antigo, não "sem cota".
+            ids_cota = CONVENIOS_DA_COTA.get(a.perfil, {CONVENIO_UNIMED})
+            n_cota = sum(por_conv.get(i, 0) for i in ids_cota)
+            if n_cota >= COTA_UNIMED_DIA:
+                quais = "Unimed" if ids_cota == {CONVENIO_UNIMED} else "Unimed/IASPI/IPMT"
+                recusas.append((ds, f"cota {quais} cheia ({n_cota}/{COTA_UNIMED_DIA})"))
                 continue
         vs, motivo = vagas_do_dia(ev, d, pista, dur, a.hora, livres, minimo_hm)
         if motivo:

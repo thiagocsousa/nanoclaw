@@ -87,6 +87,39 @@ export function temPlano(convenio?: string): boolean {
 }
 
 /** Convênio que a clínica atende para CONSULTA. O resto é particular. */
+/**
+ * Os planos PARCIAIS, por nome. Exportados porque a mesma pergunta — "isto é
+ * IASPI?" — é feita em dois lugares com propósitos diferentes: o `executor`
+ * escolhe a INTENÇÃO (`convenio_iaspi` / `convenio_ipmt`) e o `perfilDe` escolhe
+ * a PISTA DE AGENDA.
+ *
+ * ⛔ Uma definição só, de propósito. Duas definições da mesma pergunta neste
+ * host já custaram caro: em 17/10/2026 havia dois regexes de "intenção de
+ * cirurgia" e eles discordavam, então o mesmo paciente recebia o enquadramento
+ * de refrativa E o preço cheio. Ver o docstring do `VOCABULARIO_REFRATIVO`.
+ *
+ * ⚠️ IASPI/IAPEP/PLAMTA são o mesmo plano em metades diferentes (consulta e
+ * cirurgia), e IPMT/PLANTE também. Quem pergunta por um está perguntando pelo
+ * par — é por isso que cada um tem intenção própria.
+ */
+export const RX_IPMT = /\b(?:IPMT|PLANTE)\b/i;
+export const RX_IASPI = /\b(?:IASPI|IAPEP|PLAMTA)\b/i;
+
+/**
+ * O plano entra na cota de avaliação de CATARATA? (Thiago, 21/12/2026.)
+ *
+ * São os três que marcam catarata: Unimed, IASPI e IPMT — *"podemos marcar por
+ * qualquer um dos 3 planos naquela janela de 7 dias"*.
+ *
+ * ⚠️ NÃO confundir com "o plano atende consulta de rotina". Desde 21/12/2026
+ * nenhum plano atende rotina para paciente NOVO, que é todo mundo com quem a
+ * Lara fala. Estes três valem para a AVALIAÇÃO DE CATARATA e só.
+ */
+export function planoComCotaDeCatarata(convenio?: string): boolean {
+  const c = convenio ?? '';
+  return ehUnimed(convenio) || RX_IPMT.test(c) || RX_IASPI.test(c);
+}
+
 export function ehUnimed(convenio?: string): boolean {
   return !!convenio && /unimed/i.test(convenio);
 }

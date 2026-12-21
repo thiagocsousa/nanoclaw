@@ -123,6 +123,17 @@ export interface SlotsLembrados {
    * conversa, inclusive no turno em que o horário é de fato oferecido.
    */
   usaLente?: string;
+  /**
+   * O que a conversa já disse sobre CIRURGIA DE CATARATA ANTERIOR: "sim", "nao"
+   * ou ausente. (Thiago, 21/12/2026.)
+   *
+   * ⛔ Mora aqui, e não num slot do classificador, pela mesma razão da lente: a
+   * resposta chega num turno e é consultada noutro, e slot de turno não
+   * sobrevive. Ausente significa NÃO PERGUNTADO — nunca "não operou". A
+   * diferença decide se a Lara pergunta ou se trata como suspeita de catarata,
+   * e confundir as duas põe paciente em janela de plano a que não tem direito.
+   */
+  operou?: string;
   quando: number;
 }
 
@@ -372,6 +383,31 @@ export function lembraLente(
   const todas = le(folder);
   todas[chatJid] = { ...todas[chatJid], usaLente, quando: Date.now() };
   grava(folder, todas);
+}
+
+export function lembraOperou(
+  folder: string,
+  chatJid: string,
+  operou: string,
+): void {
+  const todas = le(folder);
+  todas[chatJid] = { ...todas[chatJid], operou, quando: Date.now() };
+  grava(folder, todas);
+}
+
+/**
+ * O que a conversa já disse sobre catarata operada: "sim", "nao" ou undefined.
+ *
+ * ⚠️ `undefined` é NÃO PERGUNTADO, não "não operou". Quem chama tem de tratar os
+ * dois como coisas diferentes — ver o comentário do campo.
+ */
+export function operouLembrado(
+  folder: string,
+  chatJid: string,
+): string | undefined {
+  const m = le(folder)[chatJid];
+  if (!m || Date.now() - m.quando > VALIDO_MS) return undefined;
+  return m.operou;
 }
 
 /** O que a conversa já disse sobre lente: "sim", "nao", ou undefined. */

@@ -32,24 +32,31 @@ import {
   candidatosLembrados,
   comLembrados,
   contaRepeticao,
-  lembraLente,
-  lenteLembrada,
+  escalouComTextoEm,
   esqueceQuemEra,
   jaConvidou,
   jaPerguntouPaciente,
   lembraCandidatos,
+  lembraLente,
+  lembraOperou,
   lembraPacienteConfirmado,
   lembraSlots,
-  escalouComTextoEm,
+  lenteLembrada,
   limpaEsperaDeHumano,
   marcaConvidou,
   marcaEscalouComTexto,
   marcaPerguntouPaciente,
+  operouLembrado,
   pacienteConfirmado,
 } from './memoria-conversa.js';
 import { pacientesComTelefone, primeiroNome } from './paciente.js';
 import { interpreta } from './classify.js';
-import { necessidadeMencionada, respostaDoMenu } from './convenio.js';
+import {
+  RX_IASPI,
+  RX_IPMT,
+  necessidadeMencionada,
+  respostaDoMenu,
+} from './convenio.js';
 import {
   SEPARA_MENSAGEM,
   VALORES,
@@ -75,6 +82,7 @@ import { contextoDoRetorno } from './retorno-contexto.js';
 import { emObservacao } from './revisao-humana.js';
 import { dataLocal } from './expediente.js';
 import { campanhaDaAbertura } from './campanhas.js';
+import { temIdadeDeCatarata } from './idade.js';
 import {
   duasOpcoes,
   VOCABULARIO_REFRATIVO,
@@ -291,8 +299,13 @@ const TROCAS = [comDesconto, comPlanoParcial, comEnquadramentoRefrativo];
  */
 const PLANOS_PARCIAIS: Array<[RegExp, string]> = [
   // IPMT primeiro: um texto com os dois nomes cai em IPMT, como antes.
-  [/\b(?:IPMT|PLANTE)\b/i, 'convenio_ipmt'],
-  [/\b(?:IASPI|IAPEP|PLAMTA)\b/i, 'convenio_iaspi'],
+  //
+  // ⚠️ Os regexes vêm de `convenio.ts` desde 21/12/2026, quando `perfilDe`
+  // passou a precisar da MESMA pergunta para escolher a pista de agenda. Duas
+  // cópias de "isto é IASPI?" divergiriam, e já aconteceu neste host com
+  // "intenção de cirurgia".
+  [RX_IPMT, 'convenio_ipmt'],
+  [RX_IASPI, 'convenio_iaspi'],
 ];
 
 /**
@@ -805,6 +818,44 @@ async function executaTurno(
     }
   }
 
+  // CATARATA JÁ OPERADA: grava a resposta assim que ela chega, pela mesma razão
+  // da lente logo acima — a pergunta sai num turno e é consultada noutro.
+  //
+  // ⚠️ Só o RÓTULO conta, não um slot: não existe slot de "já operou", e inferir
+  // de texto livre aqui seria adivinhar histórico cirúrgico. Resposta ambígua
+  // não vira nada, e o estado segue "não perguntado" — que faz a Lara perguntar
+  // de novo, e não tratar como "nunca operou".
+  const operouNoTurno =
+    c.intencao === 'ja_operou'
+      ? 'sim'
+      : c.intencao === 'nunca_operou'
+        ? 'nao'
+        : undefined;
+  if (operouNoTurno) {
+    lembraOperou(groupFolder, chatJid, operouNoTurno);
+    // ⛔ "Nunca operou" + 55 anos ou mais = SUSPEITA DE CATARATA (Thiago,
+    // 21/12/2026): *"se for maior 55+ e nunca operou, provavelmente é intenção
+    // da catarata e podemos marcar por qualquer um dos 3 planos naquela janela
+    // de 7 dias."*
+    //
+    // A troca é da NECESSIDADE, não da intenção: é `perfilDe` que decide a pista
+    // da agenda, e ele lê a necessidade. Trocar a intenção aqui faria o host
+    // responder sobre catarata a quem pediu rotina.
+    const lembrados = comLembrados(groupFolder, chatJid, c.slots);
+    if (
+      operouNoTurno === 'nao' &&
+      temIdadeDeCatarata(lembrados.nascimento, lembrados.idade) &&
+      !necessidadeCirurgica(lembrados.necessidade)
+    ) {
+      logger.info(
+        { groupFolder, chatJid },
+        'executor: 55+ e nunca operou — tratando como suspeita de catarata',
+      );
+      c.slots = { ...c.slots, necessidade: 'cirurgia de catarata' };
+      lembraSlots(groupFolder, chatJid, c.slots);
+    }
+  }
+
   // `dia` e `hora` não vêm do modelo, por proibição do parser. Então quando a
   // intenção exige esses slots, é o host que vai à agenda — senão o
   // renderizador rebaixa por slot ausente e NENHUMA oferta de horário seria
@@ -1107,6 +1158,49 @@ async function executaTurno(
       return {
         texto: rl.texto,
         intencao: 'pergunta_lente',
+        acao: 'responder',
+      };
+    }
+  }
+
+  /**
+   * ⛔ PERGUNTA SE JÁ OPEROU, antes de oferecer horário de ROTINA a quem tem 55+.
+   *
+   * Pedido do Thiago em 21/12/2026: *"a pessoa pode colocar que é de rotina mas
+   * vai precisar de cirurgia de catarata, nesse caso tem que perguntar a
+   * idade"*. A idade a triagem já coleta (`nascimento` é um dos quatro campos);
+   * o que faltava perguntar é a cirurgia anterior.
+   *
+   * ⚠️ Mesma forma do gate da lente logo acima, e pelos mesmos motivos: só para
+   * quem a Lara de fato agenda, e só quando a resposta ainda não é conhecida.
+   *
+   * ⚠️ `!necessidadeCirurgica` é o que mantém isto em ROTINA. Quem já declarou
+   * catarata não precisa ser perguntado para ir à pista certa — `perfilDe` já o
+   * manda — e perguntar ali só atrasaria. Quem declarou refrativa também não:
+   * aquele caminho tem a pergunta da lente, e empilhar duas perguntas antes de
+   * um horário é o formulário que o tom de voz proíbe.
+   */
+  if (
+    vaiAAgenda &&
+    !!perfilDaConversa &&
+    !soHumano(perfilDaConversa) &&
+    !necessidadeCirurgica(daConversa.necessidade) &&
+    temIdadeDeCatarata(daConversa.nascimento, daConversa.idade) &&
+    !operouLembrado(groupFolder, chatJid) &&
+    tabela.intencoes.pergunta_ja_operou
+  ) {
+    const ro = renderiza(tabela, 'pergunta_ja_operou', {
+      confianca: 1,
+      slots,
+    });
+    if (ro.texto && ro.intencao === 'pergunta_ja_operou') {
+      logger.info(
+        { groupFolder },
+        'executor: rotina com 55+, perguntando de cirurgia anterior',
+      );
+      return {
+        texto: ro.texto,
+        intencao: 'pergunta_ja_operou',
         acao: 'responder',
       };
     }
