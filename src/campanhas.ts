@@ -60,6 +60,47 @@ export const CAMPANHAS: readonly Campanha[] = [
     necessidade: 'cirurgia de catarata',
     rotulo: 'post: independência dos óculos após os 40 (14/12)',
   },
+
+  // ⛔ O SITE (marinacostaoftalmo.com.br), lido em 21/12/2026. Só as que DIZEM
+  // o que a pessoa quer entram aqui — as genéricas ficam só no relatório de
+  // origem, porque injetar necessidade que a frase não declara é adivinhar.
+  {
+    prefixo:
+      'Olá! Conheci a Dra. Marina pelo site e gostaria de agendar uma avaliação para pterígio',
+    // Pterígio é cirúrgico e NÃO é catarata: vai para `particular-cirurgia` ou
+    // `unimed-cirurgia`, sem a janela de 7 dias. `ehCirurgico` já o reconhece —
+    // foi acrescentado lá em 24/10/2026, quando "carnosidade no olho" não
+    // recebia o desconto nem a pergunta da cidade.
+    necessidade: 'pterígio',
+    rotulo: 'site: home, pterígio',
+  },
+  {
+    prefixo:
+      'Olá! Conheci a Dra. Marina pelo site e gostaria de agendar uma consulta oftalmológica',
+    // ⚠️ Declara ROTINA, e isso também vale injetar: poupa a pergunta "cirurgia
+    // ou rotina?" de quem já respondeu clicando. Desde 21/12/2026 rotina é
+    // particular para paciente novo, qualquer que seja o plano.
+    necessidade: 'consulta de rotina',
+    rotulo: 'site: home, consulta',
+  },
+  {
+    prefixo: 'Olá, vim pelo site e gostaria de agendar uma avaliação de catarata',
+    necessidade: 'cirurgia de catarata',
+    rotulo: 'site: página catarata',
+  },
+
+  // ⛔ FICARAM DE FORA, e cada uma por um motivo diferente:
+  //
+  // • "...informações sobre os tratamentos para vista cansada" — presbiopia não
+  //   diz o desfecho. Pode virar óculos, lente intraocular ou cirurgia, e quem
+  //   decide é a avaliação. Mandar para a fila cirúrgica quem talvez só precise
+  //   de óculos é o erro que o `VOCABULARIO_REFRATIVO` já pagou em 18/10/2026,
+  //   quando "óculos" solto dava desconto a quem queria receita nova.
+  //
+  // • "Conheci a Dra. Marina Costa pelo site e gostaria de agendar uma
+  //   avaliação." e "vim pelo site e gostaria de agendar uma avaliação." — não
+  //   dizem QUAL avaliação. A segunda é da página de REFRATIVA, onde a intenção
+  //   mais importaria, e mesmo assim o texto é genérico. Conserto é no site.
 ];
 
 /** Minúsculas e sem acento, para o prefixo não depender de como foi digitado. */

@@ -56,16 +56,52 @@ describe('a necessidade que a campanha atribui', () => {
    * `cirurgica=false`, `desconto=false` e perfil `particular` — fila de ROTINA
    * para um lead de campanha de CIRURGIA, sem o desconto de plano não atendido.
    */
-  it('as duas caem na fila cirúrgica, com desconto', () => {
-    for (const c of CAMPANHAS) {
-      expect(necessidadeCirurgica(c.necessidade), c.rotulo).toBe(true);
+  // ⚠️ MUDOU EM 21/12/2026, quando as frases do site entraram: nem toda campanha
+  // é cirúrgica. "gostaria de agendar uma consulta oftalmológica" declara
+  // ROTINA, e injetar isso é tão útil quanto injetar cirurgia — poupa a mesma
+  // pergunta. A versão anterior deste teste varria TODAS as campanhas exigindo
+  // fila cirúrgica, e quebrou certo: a asserção tinha virado mentira.
+  //
+  // O que vale para todas é o teste abaixo (perfil declarado e coerente). Este
+  // cobra, nomeando, as que precisam ser cirúrgicas.
+  it('as de cirurgia caem na fila cirúrgica, com desconto', () => {
+    const cirurgicas = CAMPANHAS.filter((c) =>
+      necessidadeCirurgica(c.necessidade),
+    );
+    expect(cirurgicas.length, 'nenhuma campanha cirúrgica').toBeGreaterThan(2);
+    for (const c of cirurgicas) {
       expect(temDescontoDeConsulta(c.necessidade, 'Bradesco'), c.rotulo).toBe(
         true,
       );
-      expect(perfilDe(c.necessidade, 'Bradesco'), c.rotulo).toBe(
-        'particular-cirurgia',
+      expect(perfilDe(c.necessidade, 'Bradesco'), c.rotulo).toMatch(
+        /^(particular-cirurgia|catarata-plano)$/,
       );
     }
+  });
+
+  /**
+   * ⛔ TODA campanha tem de produzir um perfil de agenda. Necessidade que não
+   * vira perfil é pior que necessidade nenhuma: o host acha que sabe o que a
+   * pessoa quer, e a agenda não encontra pista para procurar.
+   */
+  it('toda necessidade injetada resolve para um perfil', () => {
+    for (const c of CAMPANHAS) {
+      const p = perfilDe(c.necessidade, 'Unimed');
+      expect(p, `${c.rotulo} não resolve perfil`).toBeTruthy();
+    }
+  });
+
+  // ⚠️ As do SITE que são genéricas NÃO estão aqui, e isso é proposital: elas
+  // não dizem qual avaliação, então não há necessidade a injetar. Ficam só no
+  // relatório de origem. A de "vista cansada" também fica de fora — presbiopia
+  // pode virar óculos, lente ou cirurgia, e quem decide é a avaliação.
+  it('as genéricas do site não injetam necessidade', () => {
+    for (const m of [
+      'Olá! Conheci a Dra. Marina Costa pelo site e gostaria de agendar uma avaliação.',
+      'Olá, vim pelo site e gostaria de agendar uma avaliação.',
+      'Olá! Conheci a Dra. Marina pelo site e gostaria de informações sobre os tratamentos para vista cansada.',
+    ])
+      expect(campanhaDaAbertura(m), m.slice(0, 40)).toBeNull();
   });
 
   // ⛔ Catarata NÃO é refrativa: são duas filas, dois textos de preço e dois

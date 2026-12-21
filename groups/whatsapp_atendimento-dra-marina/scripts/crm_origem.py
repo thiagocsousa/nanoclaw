@@ -161,7 +161,38 @@ PRE_PREENCHIDAS = [
     # ruído como lead.
     ("Olá! Conheci a Dra. Marina Costa pelo site e gostaria de agendar uma avaliação.",
      "Olá! Conheci a Dra. Marina Costa pelo site",
-     "site: botão do WhatsApp"),
+     "site: home, avaliação"),
+    # ⛔ AS OUTRAS CINCO DO SITE, lidas de marinacostaoftalmo.com.br em
+    # 21/12/2026. Todas em ZERO hoje — ninguém clicou ainda — e é por isso que
+    # entram agora: sem elas, a primeira chegada cai calada em "outra abertura".
+    #
+    # ⚠️ A home diz "Dra. Marina COSTA" num botão e "Dra. Marina" nos outros
+    # três. Mesma página, prefixos diferentes. Não é escolha: é inconsistência do
+    # site, e aqui ela vira duas famílias de prefixo.
+    ("Olá! Conheci a Dra. Marina pelo site e gostaria de agendar uma avaliação para pterígio.",
+     "Olá! Conheci a Dra. Marina pelo site e gostaria de agendar uma avaliação para pterígio",
+     "site: home, pterígio"),
+    ("Olá! Conheci a Dra. Marina pelo site e gostaria de agendar uma consulta oftalmológica.",
+     "Olá! Conheci a Dra. Marina pelo site e gostaria de agendar uma consulta oftalmológica",
+     "site: home, consulta"),
+    ("Olá! Conheci a Dra. Marina pelo site e gostaria de informações sobre os tratamentos para vista cansada.",
+     "Olá! Conheci a Dra. Marina pelo site e gostaria de informações sobre os tratamentos para vista cansada",
+     "site: home, vista cansada"),
+    # ⛔ ORDEM IMPORTA DAQUI PARA BAIXO. A frase da página de REFRATIVA é
+    # "Olá, vim pelo site e gostaria de agendar uma avaliação." — que é PREFIXO
+    # da de catarata, "...uma avaliação de catarata.". A frase exata casa em
+    # `MAPA_PRE` antes de chegar aqui, mas quem EDITAR a mensagem cai em
+    # `PREFIXOS`, e aí a genérica engoliria a catarata. Específica primeiro, pela
+    # mesma razão do IPMT antes do IASPI.
+    ("Olá, vim pelo site e gostaria de agendar uma avaliação de catarata.",
+     "Olá, vim pelo site e gostaria de agendar uma avaliação de catarata",
+     "site: página catarata"),
+    # ⚠️ A página de REFRATIVA não diz refrativa. O texto dela é genérico, igual
+    # ao de quem só quer "uma avaliação" — então o lead da página onde a intenção
+    # MAIS importa chega sem intenção nenhuma. É conserto no site, não aqui.
+    ("Olá, vim pelo site e gostaria de agendar uma avaliação.",
+     "Olá, vim pelo site e gostaria de agendar uma avaliação",
+     "site: página refrativa (texto genérico)"),
 ]
 MAPA_PRE = {f: r for f, _, r in PRE_PREENCHIDAS}
 
