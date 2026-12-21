@@ -446,6 +446,11 @@ const SIGLAS_OK = new Set([
   'CEP',
   'COE',
   'CPF',
+  // ⛔ Hospital de Urgência de Teresina, o destino de emergência desde
+  // 21/12/2026. Sem esta linha a guarda escrevia "procure o Hut" ao paciente —
+  // e eu só vi porque fui somar o endereço. Tinha conferido o CONTEÚDO do texto
+  // e não o que a guarda faz com ele.
+  'HUT',
   'IASPI',
   'IAPEP',
   'IPMT',

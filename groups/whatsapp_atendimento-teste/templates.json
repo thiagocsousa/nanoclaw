@@ -576,7 +576,7 @@
       "urgente": true,
       "fecho": false,
       "textos": [
-        "Entendo, e isso precisa de avaliação. Se for uma emergência agora, procure o HUT (Hospital de Urgência de Teresina). Se puder esperar, a recepção responde {quando_responde}, a partir das 7h30."
+        "Entendo, e isso precisa de avaliação.\n\nSe for uma emergência agora, procure o HUT (Hospital de Urgência de Teresina):\nR. Dr. Otto Tito, 1820, Redenção, Teresina, PI, 64017-775\nhttps://www.google.com/maps/search/?api=1&query=Hospital+de+Urg%C3%AAncia+de+Teresina%2C+R.+Dr.+Otto+Tito%2C+1820%2C+Reden%C3%A7%C3%A3o%2C+Teresina%2C+PI%2C+64017-775\n\nSe puder esperar, a recepção responde {quando_responde}, a partir das 7h30."
       ]
     },
     "duvida_clinica": {

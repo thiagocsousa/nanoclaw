@@ -691,8 +691,16 @@ describe('a guarda contra a tabela de templates aprovados', () => {
         agendouDeVerdade: agendou,
         tabela: { telefonesAutorizados: autorizados },
       });
+      // ⛔ `block` E `sanitize`. Até 21/12/2026 só `block` contava, e por isso
+      // ninguém viu a guarda reescrevendo "HUT" como "Hut" no texto do
+      // `clinico` — sanitizar passava calado.
+      //
+      // Sanitizar TEXTO APROVADO é sempre bug de um dos dois lados: ou o texto
+      // tem algo que não devia, ou a guarda tem uma regra estreita demais. Nos
+      // dois casos alguém precisa decidir, e silêncio não é decisão. (Num texto
+      // do MODELO sanitizar é o comportamento certo — a diferença é a origem.)
       const motivos = v.achados
-        .filter((a) => a.nivel === 'block')
+        .filter((a) => a.nivel === 'block' || a.nivel === 'sanitize')
         .map((a) => `${a.regra}: "${a.trecho}"`);
       expect(motivos, `${nome} bloqueado -> ${motivos.join('; ')}`).toEqual([]);
     }
