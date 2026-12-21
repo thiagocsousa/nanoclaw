@@ -140,6 +140,28 @@ PRE_PREENCHIDAS = [
     ("Olá! Gostaria de avaliar as possibilidades de independência dos óculos.",
      "Olá! Gostaria de avaliar as possibilidades de independência",
      "post: independência dos óculos após os 40 (14/12)"),
+    # ⛔ O SITE, registrado em 21/12/2026. Não é campanha de post: é o botão de
+    # WhatsApp do site da clínica, com `?text=` próprio.
+    #
+    # Como eu soube que é link e não gente digitando: 5 ocorrências BYTE A BYTE
+    # idênticas, acento por acento, ponto final incluído. Texto que cinco
+    # pessoas diferentes digitam nunca sai igual.
+    #
+    # ⚠️ O prefixo para antes de "e gostaria de agendar": é "Conheci a Dra.
+    # Marina Costa pelo site" que ninguém escreve à mão, e é o trecho que
+    # sobrevive se alguém completar a frase antes de enviar — como quatro
+    # pessoas já fizeram com a frase da Meta (ver o comentário mais abaixo).
+    #
+    # ⚠️ O INSTAGRAM FICOU DE FORA, de propósito. "Olá, vim pelo Instagram e..."
+    # aparece com TRÊS finais diferentes ("quero agendar", "quero saber o
+    # valor", "gostaria de mais informações"), então não é uma frase só — ou são
+    # vários `?text=` por colocação, ou é gente escrevendo. E o balde tem lixo
+    # dentro: uma das mensagens é spam vendendo site PARA a clínica, outra
+    # parece disparo de outro negócio. Registrar aquilo como origem contaria
+    # ruído como lead.
+    ("Olá! Conheci a Dra. Marina Costa pelo site e gostaria de agendar uma avaliação.",
+     "Olá! Conheci a Dra. Marina Costa pelo site",
+     "site: botão do WhatsApp"),
 ]
 MAPA_PRE = {f: r for f, _, r in PRE_PREENCHIDAS}
 
