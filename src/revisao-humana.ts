@@ -593,7 +593,9 @@ export function textoDaCobranca(
     `⏰ *${p.codigo}* esperando aprovação há ${idade}\n\n` +
     `*Paciente:* ${numeroDe(p.chatJid)}\n\n` +
     `Ele está sem resposta. Responda *ok ${p.codigo}* para enviar.` +
-    (p.jaMarcou ? '\n\n⚠️ O horário já está na agenda: ele não sabe ainda.' : '')
+    (p.jaMarcou
+      ? '\n\n⚠️ O horário já está na agenda: ele não sabe ainda.'
+      : '')
   );
 }
 

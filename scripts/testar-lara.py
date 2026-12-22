@@ -149,20 +149,68 @@ def conn():
     return c
 
 
+def proximo_rowid(c):
+    """Um rowid que o host AINDA NÃO LEU, sempre.
+
+    ⛔ ISTO É O CONSERTO DE 22/12/2026, e é a causa raiz de todo `SEM RESPOSTA`
+    que a passada vinha produzindo — mais funda que o timeout encadeado que eu
+    consertei horas antes.
+
+    O host lê `WHERE rowid > last_rowid` e guarda esse cursor em memória, lido
+    uma vez na subida (`index.ts`). O `isola_cenario` apaga as mensagens do chat
+    antes de cada cenário, e `messages` tem chave primária COMPOSTA `(id,
+    chat_jid)` — logo o rowid é o implícito e, sem `AUTOINCREMENT`, **o SQLite
+    reaproveita os números liberados**.
+
+    Medido na noite de 22/12, com a passada travada:
+
+        cursor do host (last_rowid)   = 21523
+        rowid das injeções            = 21521 … 21523
+        max(rowid) da tabela inteira  = 21523
+
+    Ou seja: apagou três linhas, reinseriu nos mesmos três números, e o host
+    nunca mais viu nenhuma. Cada cenário reciclava os mesmos rowid para sempre.
+
+    ⚠️ E ISSO EXPLICA POR QUE FUNCIONAVA ÀS VEZES, que foi o que me fez perder
+    duas noites achando que era cascata, saturação e pacing: quando há tráfego
+    real chegando, o rowid global sobe e as injeções caem acima do cursor. Desde
+    o re-pareamento a linha principal ficou quieta — paciente vive no número do
+    atendimento, cuja captura não passa por esta tabela — e aí nada mais
+    empurrava o contador.
+
+    Escrever `router_state` não resolveria: o host tem o cursor em memória e o
+    regrava por cima. Quem faz o DELETE antinatural é o harness, então é o
+    harness que compensa, escolhendo o rowid à mão.
+    """
+    cursor = c.execute(
+        "SELECT value FROM router_state WHERE key='last_rowid'"
+    ).fetchone()
+    maior = c.execute("SELECT COALESCE(MAX(rowid), 0) AS m FROM messages").fetchone()
+    try:
+        do_host = int((cursor["value"] if cursor else 0) or 0)
+    except (TypeError, ValueError):
+        do_host = 0
+    return max(do_host, int(maior["m"] or 0)) + 1
+
+
 def injeta(texto, chat=None, sender=None):
     """Grava uma mensagem e devolve o timestamp usado.
 
     Sem `chat`, fala como o paciente no grupo de teste. Com `chat`, fala como
     outra pessoa noutro lugar — é assim que a aprovação da revisão é imitada,
     falando como o grupo de atendimento.
+
+    O `rowid` é escolhido à mão: ver `proximo_rowid`.
     """
     ts = agora_iso()
     mid = "TESTE" + "".join(random.choices(string.ascii_uppercase + string.digits, k=15))
     with conn() as c:
         c.execute(
-            "INSERT INTO messages (id, chat_jid, sender, sender_name, content,"
-            " timestamp, is_from_me, is_bot_message) VALUES (?,?,?,?,?,?,1,0)",
-            (mid, chat or CHAT, sender or SENDER, SENDER_NAME, texto, ts),
+            "INSERT INTO messages (rowid, id, chat_jid, sender, sender_name,"
+            " content, timestamp, is_from_me, is_bot_message)"
+            " VALUES (?,?,?,?,?,?,?,1,0)",
+            (proximo_rowid(c), mid, chat or CHAT, sender or SENDER,
+             SENDER_NAME, texto, ts),
         )
     return ts
 
