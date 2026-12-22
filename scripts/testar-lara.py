@@ -204,14 +204,27 @@ def injeta(texto, chat=None, sender=None):
     """
     ts = agora_iso()
     mid = "TESTE" + "".join(random.choices(string.ascii_uppercase + string.digits, k=15))
-    with conn() as c:
-        c.execute(
-            "INSERT INTO messages (rowid, id, chat_jid, sender, sender_name,"
-            " content, timestamp, is_from_me, is_bot_message)"
-            " VALUES (?,?,?,?,?,?,?,1,0)",
-            (proximo_rowid(c), mid, chat or CHAT, sender or SENDER,
-             SENDER_NAME, texto, ts),
-        )
+    # ⛔ RETENTA, porque o host TAMBÉM insere nesta tabela. Entre calcular o
+    # rowid e gravar, uma mensagem do bot pode ocupar o número — e em 22/12/2026
+    # ocupou, derrubando a passada no 10º cenário com
+    # `UNIQUE constraint failed: messages.rowid`. Não dá para segurar a tabela:
+    # o host é outro processo. Então recalcula e tenta de novo, que é barato e
+    # converge — cada colisão empurra o alvo para cima.
+    for tentativa in range(8):
+        try:
+            with conn() as c:
+                c.execute(
+                    "INSERT INTO messages (rowid, id, chat_jid, sender,"
+                    " sender_name, content, timestamp, is_from_me,"
+                    " is_bot_message) VALUES (?,?,?,?,?,?,?,1,0)",
+                    (proximo_rowid(c), mid, chat or CHAT, sender or SENDER,
+                     SENDER_NAME, texto, ts),
+                )
+            return ts
+        except sqlite3.IntegrityError:
+            if tentativa == 7:
+                raise
+            time.sleep(0.05 * (tentativa + 1))
     return ts
 
 

@@ -61,6 +61,17 @@ db.commit()
 gravado = db.execute("SELECT rowid FROM messages WHERE id='novo'").fetchone()['rowid']
 print('rowid escolhido  : %d' % novo)
 print('rowid gravado    : %d' % gravado)
+# ⛔ E A COLISÃO: o host também insere. Em 22/12 ele ocupou o número entre o
+# cálculo e o INSERT, derrubando a passada no 10º cenário.
+db.execute("INSERT INTO messages (rowid, id, chat_jid, content, timestamp,"
+           " is_from_me, is_bot_message) VALUES (?,?,?,?,?,0,1)",
+           (tl.proximo_rowid(db), 'host', 'outro@g.us', 'do host',
+            '2026-12-22T23:01:00.000Z'))
+db.commit()
+depois = tl.proximo_rowid(db)
+print('apos o host gravar: proximo=%d' % depois)
+assert depois > gravado + 1, 'nao subiu acima da linha do host'
+
 db.close(); os.unlink(caminho)
 
 assert novo > 23, 'escolheu %d, que o host JÁ LEU (cursor 23)' % novo
