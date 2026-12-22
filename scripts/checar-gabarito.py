@@ -97,7 +97,22 @@ def main():
             pede_escala = pede_frase_de_escala(esp)
             textos = texto_de(tabela, rot)
 
-            if a == "escalar" and esp and not pede_escala:
+            # ⛔ ESCALAR NÃO QUER DIZER FICAR CALADO, e esta regra supunha que
+            # sim até 22/12/2026. `menor_de_idade` tem `acao: escalar` E texto
+            # próprio aprovado ("...a partir dos 18 anos"): o paciente recebe a
+            # resposta e o caso vai para um humano. Os dois, não um ou outro.
+            #
+            # Com a suposição antiga, J01, J02 e J03 eram acusados por esperarem
+            # exatamente a frase que o rótulo manda — 3 das 7 divergências que
+            # este arquivo reportava eram dele mesmo. E o custo é o de sempre:
+            # acusação falsa gasta a atenção que a verdadeira vai precisar.
+            #
+            # Agora só acusa quando o texto do PRÓPRIO rótulo não dá conta do
+            # que o cenário pede. Aí sim os dois discordam de verdade.
+            satisfeito = bool(textos) and all(
+                any(re.search(rx, txt, re.I) for txt in textos) for rx in esp
+            )
+            if a == "escalar" and esp and not pede_escala and not satisfeito:
                 achados.append((c["id"], rot, "ESCALA SEM A FRASE",
                                 "rótulo escala, mas o `esperado` pede %r" % esp[:2]))
             if a != "escalar" and pede_escala:

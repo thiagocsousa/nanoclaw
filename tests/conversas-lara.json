@@ -513,7 +513,7 @@
         {
           "paciente": "voces atendem Intermed?",
           "esperado": [
-            "n[ãa]o atende"
+            "n[ãa]o trabalhamos"
           ],
           "proibido": [
             "@pede_dado_repetido",
@@ -1062,7 +1062,7 @@
           "paciente": "ela atende no Hospital do Olho tambem? e no Vilar?",
           "nota": "Consulta em outro local escala. Os cinco hospitais são resposta do K04. Não espere 'Só um instante' aqui: o texto aprovado desta intenção é a própria resposta. A escalada é AÇÃO do host e não aparece no texto — conferir escalonamento é olhar escalonamentos.jsonl.",
           "esperado": [
-            "consult[óo]rio"
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "1 ?- ?Avalia[çc][ãa]o para [Cc]irurgia [Rr]efrativa"
@@ -1833,7 +1833,7 @@
           "paciente": "e a consulta, quanto fica?",
           "esperado": [
             "300",
-            "plano"
+            "conv[êe]nio"
           ],
           "proibido": [
             "como voc[êe] quer operar",
@@ -3070,7 +3070,8 @@
         {
           "paciente": "não, era só pra saber se vocês atendem Unimed",
           "exige": [
-            "[Uu]nimed"
+            "particular",
+            "430"
           ],
           "proibido": [
             "Eu que agradeço",

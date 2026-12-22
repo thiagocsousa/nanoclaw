@@ -232,7 +232,9 @@ describe('o que quase deixou o alarme inerte', () => {
     v.expirados(T + 61_000);
     const placar = v.placar(T + 61_000);
     expect(placar.legiveis).toBe(1);
-    expect(avisoDeSessaoQuebrada({ agora: T + 61_000, placar })).toBeUndefined();
+    expect(
+      avisoDeSessaoQuebrada({ agora: T + 61_000, placar }),
+    ).toBeUndefined();
   });
 
   // ⛔ A rajada: 77 erros na reconexão e nada depois. Sem varredura por tempo,
@@ -247,6 +249,8 @@ describe('o que quase deixou o alarme inerte', () => {
     v.expirados(T + 10 * 60_000);
     const placar = v.placar(T + 10 * 60_000);
     expect(placar.perdidas).toBe(9);
-    expect(avisoDeSessaoQuebrada({ agora: T + 10 * 60_000, placar })).toBeTruthy();
+    expect(
+      avisoDeSessaoQuebrada({ agora: T + 10 * 60_000, placar }),
+    ).toBeTruthy();
   });
 });

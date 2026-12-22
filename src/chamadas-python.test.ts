@@ -28,6 +28,11 @@ import { describe, expect, it } from 'vitest';
 describe('chamadas entre scripts Python', () => {
   const checker = path.resolve('scripts/checar-chamadas-python.py');
 
+  // ⛔ TETO EXPLÍCITO, 22/12/2026. Este teste roda um script Python de verdade:
+  // 2,0 s sozinho, 5,2 s sob a carga da suíte inteira — e o teto padrão do
+  // vitest é 5.000 ms. Resultado: falhava sem motivo em algumas rodadas e
+  // passava na seguinte, o que é pior que falhar sempre, porque ensina a
+  // reexecutar em vez de ler. 30 s continua pegando travamento de verdade.
   it('toda chamada a módulo irmão existe e a aridade cabe', () => {
     let saida = '';
     let codigo = 0;
@@ -40,5 +45,5 @@ describe('chamadas entre scripts Python', () => {
     }
     expect(saida.trim(), saida).toBe('');
     expect(codigo).toBe(0);
-  });
+  }, 30_000);
 });
