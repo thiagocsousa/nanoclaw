@@ -170,37 +170,77 @@ def injeta(texto, chat=None, sender=None):
 TIMEOUT_SILENCIO = 45
 
 
-def espera_resposta(desde, limite_s=None):
-    """Coleta as mensagens da Lara posteriores a `desde`. Lista vazia = silêncio.
+def ehCobranca(texto):
+    """É o recado do host sobre aprovação parada, não a resposta ao paciente?
+
+    ⛔ Nasceu em 22/12/2026, de um lote de 12 cenários em que 14 falhas duras
+    eram todas do harness. O `espera_resposta` devolvia ISTO como se fosse a
+    Lara falando:
+
+        ⏰ *X4M6* esperando aprovação há 3 min
+        O paciente está sem resposta. Responda *ok X4M6* para enviar.
+
+    No Y05b o cenário exigia "430" no preço da consulta, recebeu as duas
+    cobranças e foi contabilizado como erro de CONTEÚDO. Passei a tarde achando
+    que a resposta da Lara estava errada quando ela nem tinha saído.
+
+    A cobrança é, por construção, a prova de que a resposta NÃO foi entregue —
+    tratá-la como entrega inverte exatamente o que ela informa.
+    """
+    return "esperando aprovação" in texto
+
+
+def espera_resposta(desde, limite_s=None, aprovar=True):
+    """Coleta as mensagens da Lara posteriores a `desde`, aprovando enquanto espera.
 
     `limite_s` existe para o turno de `silencio: true`, onde a ausência é o
     comportamento certo: confirmar que não veio nada não precisa do pior caso,
     só de tempo suficiente para uma resposta plausível chegar. Com o timeout
     cheio, cada turno silencioso queimava 240s em 120 consultas vazias — os 5
     turnos de silêncio custavam ~20min numa passada que o estimador orçava em 3.
+
+    ⛔ A APROVAÇÃO MORA AQUI DENTRO desde 22/12/2026, e antes eram duas esperas
+    em série com tetos diferentes:
+
+        aprovados = espera_e_aprova(marco)   # desistia em  60 s
+        partes    = espera_resposta(marco)   # esperava    240 s
+
+    O turno real custa 70 a 170 s. Então o pendente quase sempre nascia DEPOIS
+    dos 60 s, a primeira espera desistia, ninguém aprovava, e a segunda queimava
+    240 s aguardando um texto que a desistência da primeira tinha impedido de
+    sair. 60 + 240 = 300 s, e foi exatamente a cadência medida no lote de
+    22/12: turnos a cada 5 min cravados, 14 falhas duras, zero aprovações.
+
+    Um laço só conserta isso: a cada `PASSO` ele tenta aprovar o que apareceu na
+    fila e olha se a resposta chegou. Pendente que nasce aos 90 s é aprovado aos
+    92 e respondido aos 100, dentro do mesmo teto de 240 s.
     """
     limite = time.time() + (TIMEOUT_TURNO if limite_s is None else limite_s)
     achou_em = None
-    while time.time() < limite:
+    aprovados = []
+
+    def lidas():
         with conn() as c:
             rows = c.execute(
-                "SELECT content, timestamp FROM messages WHERE chat_jid=? AND"
+                "SELECT content FROM messages WHERE chat_jid=? AND"
                 " is_bot_message=1 AND timestamp>? ORDER BY timestamp",
                 (CHAT, desde),
             ).fetchall()
-        if rows:
+        return [r["content"] for r in rows if not ehCobranca(r["content"])]
+
+    while time.time() < limite:
+        # Aprovar ANTES de ler: o `ok` desta volta pode ser o que libera o texto
+        # que a leitura da próxima volta vai encontrar.
+        if aprovar:
+            aprovados += aprova_pendentes(desde)
+        partes = lidas()
+        if partes:
             if achou_em is None:
                 achou_em = time.time()
             elif time.time() - achou_em >= QUIETUDE:
-                return [r["content"] for r in rows]
+                return partes, aprovados
         time.sleep(PASSO)
-    with conn() as c:
-        rows = c.execute(
-            "SELECT content FROM messages WHERE chat_jid=? AND is_bot_message=1"
-            " AND timestamp>? ORDER BY timestamp",
-            (CHAT, desde),
-        ).fetchall()
-    return [r["content"] for r in rows]
+    return lidas(), aprovados
 
 
 def avisos_da_guarda(desde):
@@ -552,19 +592,9 @@ def aprova_pendentes(desde):
     return codigos
 
 
-def espera_e_aprova(desde, limite_s=60):
-    """Espera a resposta cair na fila da revisão e aprova. Vazio = sem revisão."""
-    if not FILA_REVISAO.exists() and not REVISAO_JID:
-        return []
-    fim = time.time() + limite_s
-    while time.time() < fim:
-        codigos = aprova_pendentes(desde)
-        if codigos:
-            return codigos
-        time.sleep(2)
-    return []
-
-
+# ⛔ `espera_e_aprova` FOI REMOVIDA em 22/12/2026. Ela esperava a fila por 60 s
+# e desistia; quem aprova agora é o laço de `espera_resposta`, no mesmo teto da
+# resposta. O porquê inteiro está no docstring de lá.
 def escaladas():
     """Quantos escalonamentos o host registrou até agora."""
     try:
@@ -623,9 +653,8 @@ def roda_cenario(cen, globais):
         # No turno de `silencio: true` nada pode entrar na fila — não há resposta
         # para aprovar — então a espera da fila é pura perda de relógio.
         calado = bool(turno.get("silencio"))
-        aprovados = [] if calado else espera_e_aprova(marco)
-        partes = espera_resposta(
-            marco, TIMEOUT_SILENCIO if calado else None
+        partes, aprovados = espera_resposta(
+            marco, TIMEOUT_SILENCIO if calado else None, aprovar=not calado
         )
         resposta = "\n".join(partes)
         bloqueios = avisos_da_guarda(marco)
@@ -663,6 +692,13 @@ def roda_cenario(cen, globais):
             "paciente": turno["paciente"],
             "lara": resposta,
             "mensagens": len(partes),
+            # ⚠️ REGISTRADO desde 22/12/2026. No lote daquele dia a passada deu
+            # 14 falhas duras com ZERO aprovações no lote inteiro, e esse número
+            # não aparecia em lugar nenhum — eu só o descobri olhando a fila à
+            # mão, horas depois, quando já tinha dito ao Thiago que as falhas
+            # eram de conteúdo. Um turno que precisava de aprovação e não teve
+            # nenhuma é diagnóstico, não detalhe.
+            "aprovados": aprovados,
             "segundos": round(time.time() - t0, 1),
             "nota": turno.get("nota", ""),
             "guarda": bloqueios,
@@ -724,7 +760,16 @@ def relatorio(resultados, destino):
         for t in r["turnos"]:
             L.append("**paciente:** %s" % t["paciente"])
             L.append("")
-            L.append("**Lara** (%d msg, %.1fs):" % (t["mensagens"], t["segundos"]))
+            # ⚠️ O "0 aprovações" aparece SÓ quando o turno falhou. Num turno
+            # que passou ele é ruído; num que deu SEM RESPOSTA é a diferença
+            # entre "a Lara respondeu errado" e "a Lara nunca foi liberada a
+            # responder" — que é o que me custou a tarde de 22/12/2026.
+            apr = t.get("aprovados")
+            selo = ""
+            if t.get("duras") and apr is not None:
+                selo = " · %d aprovação(ões)" % len(apr)
+            L.append("**Lara** (%d msg, %.1fs%s):"
+                     % (t["mensagens"], t["segundos"], selo))
             L.append("")
             L.append("```")
             L.append(t["lara"] or "(SEM RESPOSTA)")
