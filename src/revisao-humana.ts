@@ -524,6 +524,79 @@ export function salvaPendentes(
   grava(folder, itens);
 }
 
+/** Depois disto, enviar faz mais mal que não enviar. */
+export const VELHO_DEMAIS_MS = 24 * 60 * 60 * 1000;
+
+/** "3 min", "2 h", "2 dias" — o que um humano lê sem converter. */
+export function idadeLegivel(ms: number): string {
+  const min = Math.floor(ms / 60_000);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} h`;
+  const d = Math.floor(h / 24);
+  return d === 1 ? '1 dia' : `${d} dias`;
+}
+
+/** O número do paciente, legível, sem o sufixo do jid. */
+function numeroDe(chatJid: string): string {
+  const cru = chatJid.split('@')[0] || '';
+  const m = /^55(\d{2})(\d{4,5})(\d{4})$/.exec(cru);
+  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : cru;
+}
+
+/**
+ * O texto da cobrança.
+ *
+ * ⛔ ELE PEDIA AÇÃO SEM DAR A INFORMAÇÃO QUE DECIDE A AÇÃO. Até 22/12/2026 era
+ * sempre a mesma frase — "O paciente está sem resposta. Responda *ok CÓDIGO*
+ * para enviar." — para três coisas diferentes:
+ *
+ * | o pendente é | responder `ok` é |
+ * |---|---|
+ * | paciente real, recente | exatamente o que se espera |
+ * | artefato de passada (chat de GRUPO) | sujar a medição: o harness aprova sozinho |
+ * | qualquer um, velho de dias | o incidente de 20/10, entregar fora de contexto |
+ *
+ * Naquele dia a fila tinha 18 pendentes: **7 de paciente (todos de dois dias
+ * antes) e 11 de passada**. Ou seja, a instrução padrão estava errada em 17 dos
+ * 18 — e o Thiago perguntou, com razão, se era para ele responder. Pedir `ok`
+ * indiscriminadamente é o mesmo defeito do alarme de captura: gasta a atenção
+ * que o caso real vai precisar.
+ *
+ * Agora o texto diz DE QUEM é, HÁ QUANTO TEMPO de verdade, e só pede `ok`
+ * quando responder é de fato o certo.
+ */
+export function textoDaCobranca(
+  p: Pick<RespostaPendente, 'codigo' | 'quando' | 'chatJid' | 'jaMarcou'>,
+  agora: number,
+): string {
+  const idade = idadeLegivel(agora - p.quando);
+  const velho = agora - p.quando >= VELHO_DEMAIS_MS;
+
+  if (ehGrupo(p.chatJid)) {
+    return (
+      `🧪 *${p.codigo}* parado há ${idade} — *passada*, não paciente\n\n` +
+      'A suíte aprova sozinha. Não responda: um `ok` aqui entra no meio da ' +
+      'medição.'
+    );
+  }
+
+  if (velho) {
+    return (
+      `🗄️ *${p.codigo}* parado há *${idade}* — ${numeroDe(p.chatJid)}\n\n` +
+      'Velho demais para enviar: a resposta chegaria fora de contexto. ' +
+      'Se ainda fizer falta, a recepção retoma a conversa à mão.'
+    );
+  }
+
+  return (
+    `⏰ *${p.codigo}* esperando aprovação há ${idade}\n\n` +
+    `*Paciente:* ${numeroDe(p.chatJid)}\n\n` +
+    `Ele está sem resposta. Responda *ok ${p.codigo}* para enviar.` +
+    (p.jaMarcou ? '\n\n⚠️ O horário já está na agenda: ele não sabe ainda.' : '')
+  );
+}
+
 /**
  * A escada de cobrança, reusando `proximoDegrau` do escalonamento.
  *
@@ -567,19 +640,10 @@ export async function tickRevisaoSla(
         agora,
       );
       if (degrau === 'nada') continue;
-      const minutos = Math.floor((agora - p.quando) / 60_000);
       if (degrau === 'cobrar') {
         mudou = true;
         cobrados.push(p.codigo);
-        deps.sendMessage(
-          alvo.jid,
-          `⏰ *${p.codigo}* esperando aprovação há ${minutos} min\n\n` +
-            `O paciente está sem resposta. Responda *ok ${p.codigo}* para enviar.` +
-            (p.jaMarcou
-              ? '\n\n⚠️ O horário já está na agenda: ele não sabe ainda.'
-              : ''),
-          alvo.folder,
-        );
+        deps.sendMessage(alvo.jid, textoDaCobranca(p, agora), alvo.folder);
         logger.info({ folder, codigo: p.codigo }, 'revisão: cobrado');
       } else {
         await deps.tocaAlarme();

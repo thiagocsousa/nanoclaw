@@ -772,3 +772,86 @@ describe('o laço trata veredito sem enviar', () => {
     expect(canal).toContain('if ((!veredito.novo || jaFalou) && !soPropoe) {');
   });
 });
+
+// ---------------------------------------------------------------------------
+// O TEXTO DA COBRANÇA, reescrito em 22/12/2026. Ele pedia `ok` para tudo, e
+// naquele dia a fila tinha 7 pendentes de paciente (todos de dois dias antes)
+// e 11 de passada: a instrução padrão estava errada em 17 dos 18.
+// ---------------------------------------------------------------------------
+
+describe('textoDaCobranca', () => {
+  const AG = Date.parse('2026-12-22T23:00:00Z');
+  // ⚠️ Número INVENTADO. Este repositório é público: nada de telefone real
+  // em arquivo versionado.
+  const PACIENTE = '558690000001@s.whatsapp.net';
+  const GRUPO = '120363275085162068@g.us';
+
+  it('paciente recente: diz de quem é e pede ok', () => {
+    const t = mod.textoDaCobranca(
+      { codigo: 'DNWH', quando: AG - 3 * 60_000, chatJid: PACIENTE },
+      AG,
+    );
+    expect(t).toContain('3 min');
+    expect(t).toContain('(86) 9000-0001');
+    expect(t).toContain('ok DNWH');
+  });
+
+  it('passada: NÃO pede ok, e avisa que é medição', () => {
+    const t = mod.textoDaCobranca(
+      { codigo: 'X4M6', quando: AG - 68 * 60_000, chatJid: GRUPO },
+      AG,
+    );
+    expect(t).toContain('passada');
+    expect(t).toContain('Não responda');
+    expect(t).not.toContain('ok X4M6');
+    // ⛔ e não inventa um paciente onde não há
+    expect(t).not.toContain('Paciente:');
+  });
+
+  it('velho demais: NÃO pede ok, e diz por quê', () => {
+    const t = mod.textoDaCobranca(
+      { codigo: 'U443', quando: AG - 2 * 86_400_000, chatJid: PACIENTE },
+      AG,
+    );
+    expect(t).toContain('2 dias');
+    expect(t).toContain('fora de contexto');
+    expect(t).not.toContain('ok U443');
+  });
+
+  it('a fronteira do velho é 24 h, e 23 h ainda pede ok', () => {
+    const quase = mod.textoDaCobranca(
+      { codigo: 'AAAA', quando: AG - 23 * 3_600_000, chatJid: PACIENTE },
+      AG,
+    );
+    expect(quase).toContain('ok AAAA');
+    const passou = mod.textoDaCobranca(
+      { codigo: 'BBBB', quando: AG - mod.VELHO_DEMAIS_MS, chatJid: PACIENTE },
+      AG,
+    );
+    expect(passou).not.toContain('ok BBBB');
+  });
+
+  it('horário já marcado continua avisando', () => {
+    const t = mod.textoDaCobranca(
+      {
+        codigo: 'RJ3G',
+        quando: AG - 7 * 60_000,
+        chatJid: PACIENTE,
+        jaMarcou: true,
+      },
+      AG,
+    );
+    expect(t).toContain('já está na agenda');
+  });
+});
+
+describe('idadeLegivel', () => {
+  it('troca de unidade onde um humano trocaria', () => {
+    expect(mod.idadeLegivel(3 * 60_000)).toBe('3 min');
+    expect(mod.idadeLegivel(59 * 60_000)).toBe('59 min');
+    expect(mod.idadeLegivel(60 * 60_000)).toBe('1 h');
+    expect(mod.idadeLegivel(23 * 3_600_000)).toBe('23 h');
+    expect(mod.idadeLegivel(24 * 3_600_000)).toBe('1 dia');
+    expect(mod.idadeLegivel(50 * 3_600_000)).toBe('2 dias');
+  });
+});
