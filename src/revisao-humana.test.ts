@@ -831,7 +831,6 @@ describe('textoDaCobranca', () => {
     expect(passou).not.toContain('ok BBBB');
   });
 
-
   // ⛔ AS DUAS PONTAS, amarradas em 22/12/2026. Dividir o texto em três
   // variantes fez as duas novas escaparem do `ehCobranca` do harness, e a
   // passada contou o recado do host como resposta da Lara: 7 falhas de

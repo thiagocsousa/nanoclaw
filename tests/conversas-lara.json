@@ -3752,10 +3752,10 @@
     {
       "id": "CT02",
       "categoria": "catarata",
-      "sobre": "Quem JÁ operou escala, em vez de marcar: a recepção precisa ver o histórico.",
+      "sobre": "Quem JÁ operou escala, em vez de marcar: a recepção precisa ver o histórico. (abertura diz \"de rotina\" desde 23/12/2026: sem isso o host gasta turnos perguntando a necessidade e o cenário mede essa pergunta em vez do ramo de quem ja operou)",
       "turnos": [
         {
-          "paciente": "queria marcar uma consulta",
+          "paciente": "queria marcar uma consulta de rotina",
           "esperado": [
             "conv[êe]nio ou particular"
           ],
