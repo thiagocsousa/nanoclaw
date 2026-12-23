@@ -22,12 +22,19 @@
  * diferença), e nada no projeto cobrava isso — a divergência era questão de
  * tempo, e a terceira cópia seria o gatilho.
  *
- * ⚠️ SÓ FERIADO NACIONAL. Não cobre feriado municipal de Teresina nem estadual
- * do Piauí, igual às duas cópias Python, que dizem o mesmo. Decisão do Thiago
- * em 21/12/2026: "nacionais agora, locais depois". A consequência, declarada:
- * em feriado local a Lara ATENDE e promete resposta da recepção para o dia
- * seguinte, que pode não vir. Para acrescentar, basta pôr a data na lista
- * abaixo e nas duas cópias Python — o teste aponta qual falta.
+ * ⚠️ NACIONAL + LOCAL A PARTIR DE 2027. Até 22/12/2026 era só nacional, pela
+ * decisão do Thiago em 21/12 ("nacionais agora, locais depois"); em 23/12 ele
+ * pediu os locais, e as três datas de 2027 entraram. **2026 continua só com os
+ * nacionais**, porque as locais daquele ano já tinham passado — então não
+ * procure 16/08/2026 aqui.
+ *
+ * ⚠️ O QUE AINDA NÃO ESTÁ COBERTO: ponto facultativo. Carnaval e Quarta-feira
+ * de Cinzas são facultativos, não feriados — a segunda e a terça de Carnaval
+ * estão na lista porque a clínica para, a Cinzas não está. Se a clínica
+ * resolver parar em algum outro facultativo, a data tem de ser posta à mão.
+ *
+ * Para acrescentar, basta pôr a data aqui e nas duas cópias Python — o teste
+ * aponta qual falta.
  */
 
 /** `YYYY-MM-DD` na hora da clínica. Nacional, fixo + móvel, 2026–2027. */
@@ -60,6 +67,18 @@ export const FERIADOS: ReadonlySet<string> = new Set([
   '2027-11-15',
   '2027-11-20',
   '2027-12-25',
+  // ⬇️ LOCAIS, acrescentados em 23/12/2026 a pedido do Thiago ("inclua os
+  // feriados estaduais e de Teresina em 2027"). Só 2027: as datas locais de
+  // 2026 já passaram quando isto foi escrito.
+  //
+  // Conferido em duas fontes independentes (Decreto estadual nº 24.884 via
+  // imprensa local, e queroferiado.com.br/feriados/piaui/teresina), que
+  // concordam. Corpus Christi (27/05) é municipal em Teresina E nacional,
+  // então já estava acima. Carnaval é PONTO FACULTATIVO, não feriado, e por
+  // isso 08 e 09/02 entram como nacionais mas 10/02 (Cinzas) não entra.
+  '2027-08-16', // Aniversário de Teresina       — municipal
+  '2027-10-19', // Dia do Piauí                  — estadual
+  '2027-12-08', // Nossa Senhora da Conceição    — municipal
 ]);
 
 /**

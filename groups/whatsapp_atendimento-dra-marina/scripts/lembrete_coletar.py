@@ -60,7 +60,13 @@ FERIADOS = {
     date(2027, 1, 1), date(2027, 2, 8), date(2027, 2, 9), date(2027, 3, 26),
     date(2027, 4, 21), date(2027, 5, 1), date(2027, 5, 27), date(2027, 9, 7),
     date(2027, 10, 12), date(2027, 11, 2), date(2027, 11, 15), date(2027, 11, 20),
-    date(2027, 12, 25),
+    date(2027, 12, 25),  # Natal
+    # LOCAIS de 2027, acrescentados em 23/12/2026 a pedido do Thiago. 2026 fica
+    # só com os nacionais: as datas locais daquele ano já tinham passado.
+    # A cópia canônica é `src/feriados.ts`; `feriados-copias.test.ts` policia.
+    date(2027, 8, 16),   # Aniversário de Teresina    — municipal
+    date(2027, 10, 19),  # Dia do Piauí               — estadual
+    date(2027, 12, 8),   # N. Sra. da Conceição       — municipal
 }
 
 
