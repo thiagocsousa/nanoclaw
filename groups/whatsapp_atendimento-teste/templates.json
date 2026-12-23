@@ -381,7 +381,7 @@
         "hora_b"
       ],
       "textos": [
-        "Só para confirmar: {dia}, às {hora}, ou {dia_b}, às {hora_b}?"
+        "Só para confirmar, é {dia}, às {hora}, ou {dia_b}, às {hora_b}?"
       ],
       "textos_dois_mesmo_dia": [
         "Só para confirmar: {dia}, dia {data}, às {hora} ou às {hora_b}?"
@@ -731,7 +731,7 @@
       "acao": "responder",
       "fecho": false,
       "textos": [
-        "Antes de eu ver os horários: você usa lente de contato?"
+        "Antes de eu ver os horários, você usa lente de contato?"
       ],
       "so_do_host": true
     },
@@ -760,7 +760,7 @@
       "fecho": false,
       "so_do_host": true,
       "textos": [
-        "Só para eu ver os horários certos: qual a sua idade?"
+        "Só para eu ver os horários certos, qual a sua idade?"
       ]
     },
     "pergunta_ja_operou": {
@@ -770,7 +770,7 @@
       "fecho": false,
       "so_do_host": true,
       "textos": [
-        "Antes de eu ver os horários: você já fez cirurgia de catarata?"
+        "Antes de eu ver os horários, você já fez cirurgia de catarata?"
       ]
     },
     "ja_operou": {

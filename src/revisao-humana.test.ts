@@ -851,7 +851,7 @@ describe('textoDaCobranca', () => {
     // As mesmas marcas que `ehCobranca`, em `scripts/testar-lara.py`, procura.
     const MARCAS = [
       'esperando aprovação',
-      'não paciente',
+      'não de paciente',
       'Velho demais para enviar',
     ];
     const variantes = [

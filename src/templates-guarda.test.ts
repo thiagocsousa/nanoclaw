@@ -621,3 +621,34 @@ describe('o harness cobre todos os slots', () => {
     ).toEqual([]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// ⛔ DOIS-PONTOS EM PERGUNTA, proibido desde 23/12/2026.
+//
+// Thiago: *"não gosto de texto que tem :, prefiro vírgula, fica mais natural."*
+//
+// ⚠️ A trava é ESTREITA de propósito, e isso importa. Dos 26 dois-pontos do
+// catálogo, 22 são rótulo de lista — "Nome completo do paciente:",
+// "• Mapeamento de retina: R$ 300,00" — onde vírgula estaria errada. Uma regra
+// que proibisse o caractere inteiro acusaria os 22 e seria desligada na
+// primeira semana, que é o defeito que este repositório já pagou duas vezes no
+// mesmo dia (o alarme de captura e o conferidor de gabarito).
+//
+// O caso do Thiago é o dois-pontos que EMENDA duas orações numa pergunta:
+// "Antes de eu ver os horários: você usa lente de contato?". Então a trava é
+// só essa forma — linha que termina em `?` e traz `:` no meio.
+// ---------------------------------------------------------------------------
+describe('pontuação das perguntas', () => {
+  it('nenhuma pergunta emenda com dois-pontos', () => {
+    const ruins: string[] = [];
+    for (const [nome, d] of Object.entries(TABELA.intencoes)) {
+      for (const texto of d.textos ?? []) {
+        for (const linha of texto.split('\n')) {
+          const t = linha.trim();
+          if (t.endsWith('?') && t.includes(':')) ruins.push(`${nome}: ${t}`);
+        }
+      }
+    }
+    expect(ruins).toEqual([]);
+  });
+});

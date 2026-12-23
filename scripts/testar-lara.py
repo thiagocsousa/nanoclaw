@@ -255,7 +255,7 @@ def ehCobranca(texto):
     # `travessao` que eram o recado do host sobre si mesmo.
     return (
         "esperando aprovação" in texto
-        or "não paciente" in texto
+        or "não de paciente" in texto
         or "Velho demais para enviar" in texto
     )
 
