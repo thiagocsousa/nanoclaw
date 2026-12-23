@@ -78,6 +78,23 @@ SERVICO_DO_PROCEDIMENTO = {
     1212185: ("cirurgia", "refrativa"),    # CIRURGIA PRK
     1212186: ("cirurgia", "refrativa"),    # CIRURGIA LASIK
     1212187: ("cirurgia", "pterigio"),     # CIRURGIA PTERÍGIO
+    # ⛔ TIPO NOVO, visto em 23/12/2026. A clínica criou "LASIK LENSX + READ"
+    # como procedimento próprio, e o orçamento caiu em `sem_cpf` com
+    # "procedimento desconhecido" — o Thiago foi conferir o cadastro da paciente,
+    # que estava certo, porque o cabeçalho da seção mentia (consertado junto).
+    #
+    # ⚠️ MAPEADO COMO REFRATIVA, e a escolha tem evidência, não palpite: em
+    # 10/12 a MESMA cirurgia foi lançada duas vezes sob `1212186 CIRURGIA LASIK`
+    # com a descrição "LASIK + LENSX AO", a R$ 8.000,00. Esta é "Honorário
+    # Médico LASIK + READ", R$ 8.361,60 — mesma faixa, mesmo nome. As de
+    # catarata usam `1212184`, com nome FACO/Lente e outra faixa de preço.
+    #
+    # O que o `servico` decide é a DESCRIÇÃO da nota ("CIRURGIA REFRATIVA"
+    # contra "CIRURGIA DE FACECTOMIA COM LENTE INTRAOCULAR"); a alíquota é 3%
+    # nos dois. Então errar aqui é texto errado em documento fiscal, não
+    # imposto errado — ainda assim, vale conferir com a clínica se "READ" muda
+    # a natureza do que foi feito.
+    1220503: ("cirurgia", "refrativa"),    # LASIK LENSX + READ
 }
 
 
