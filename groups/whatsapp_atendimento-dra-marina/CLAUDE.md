@@ -45,7 +45,20 @@ Monte uma mensagem assim (WhatsApp):
 - Uma linha por item: `N. {paciente} — {serviço} — R$ {valor} — CPF/CNPJ {doc}`.
   - Quando `origem` for `pagador` (pagou outra pessoa), mostre o pagador como tomador: `N. {paciente} → tomador: {tomador} (pagador) — {serviço} — R$ {valor} — {doc}`.
   - Se `tem_telefone` for false, marque `⚠️ sem telefone`.
-- Se houver `sem_cpf`: liste em `⚠️ Cadastro incompleto (não dá pra emitir — completar na Clínica nas Nuvens)`, uma linha por item começando pela **ref** e com o **motivo**: `{ref}. {paciente} — {serviço} — R$ {valor} — _{motivo}_` (ex.: `C1. Fulano — consulta — R$ 300 — _sem CEP_`). Teresina exige CPF/CNPJ **e** CEP do tomador — sem isso a prefeitura rejeita com um erro enganoso de "CPF inválido".
+- Se houver `sem_cpf`: liste em `⚠️ Ainda não dá pra emitir`, uma linha por item começando pela **ref** e com o **motivo**: `{ref}. {paciente} — {serviço} — R$ {valor} — _{motivo}_` (ex.: `C1. Fulano — consulta — R$ 300 — _sem CEP_`).
+
+  ⛔ **O cabeçalho NÃO diz mais "cadastro incompleto", e isso é conserto de 23/12/2026.** Ele dizia, e era mentira em dois dos três casos do balde. O Thiago recebeu `⚠️ Cadastro incompleto (não dá pra emitir — completar na Clínica nas Nuvens)` para uma paciente cujo cadastro estava **certo** — o motivo real, na própria linha, era `procedimento desconhecido (LASIK LENSX + READ)`. Ele foi conferir o que estava correto, e o que faltava era mapeamento no nosso código. Cabeçalho fixo sobre um balde heterogêneo manda a pessoa para o lugar errado.
+
+  Os motivos possíveis, e quem resolve cada um:
+
+  | motivo | quem resolve |
+  |---|---|
+  | `sem CEP`, `sem bairro`, `sem logradouro`, `sem município`, `sem CPF/CNPJ` | **recepção**, completando o cadastro na CnN — Teresina exige CPF/CNPJ **e** CEP do tomador, e sem isso a prefeitura rejeita com o erro enganoso de "CPF inválido" |
+  | `cirurgia em DD/MM ainda AGENDADO` | **ninguém**: é só esperar. A nota entra sozinha quando a agenda marcar FINALIZADO |
+  | `sem data de execução no orçamento` | **recepção**, pondo a data de execução no orçamento |
+  | `procedimento desconhecido (...)` | **o Thiago / quem mexe no código**: falta mapear o `idTipoProcedimento` em `SERVICO_DO_PROCEDIMENTO`. A recepção não tem o que fazer |
+
+  Não traduza nem resuma o motivo — repasse o texto que veio, porque é ele que diz o campo.
 - Rodapé: se houver itens numerados, `Responda com os números a emitir, ex.: *@Andy 1,3,5* — ou *@Andy todos*.` Se houver cadastros incompletos, acrescente: `Pra deixar um incompleto de lado (não pedir mais), responda ex.: *@Andy descartar C1, C3*.`
 
 Se **não houver nenhum item emitível** (só `sem_cpf`), envie **apenas** o aviso dos cadastros incompletos (com os motivos) pra lembrar de completar — **sem** pedir seleção.

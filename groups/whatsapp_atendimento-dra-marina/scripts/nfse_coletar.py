@@ -305,6 +305,69 @@ def itens_da_agenda(d0, d1, emitidas):
     return out
 
 
+# Cache da agenda por dia: vários orçamentos podem apontar para a mesma data,
+# e cada consulta é uma requisição.
+_AGENDA_DO_DIA = {}
+
+
+def _eventos_do_dia(dia):
+    if dia not in _AGENDA_DO_DIA:
+        _AGENDA_DO_DIA[dia] = list(cnn.agenda(dia, dia))
+    return _AGENDA_DO_DIA[dia]
+
+
+def cirurgia_pendente(orc, id_paciente):
+    """None se a cirurgia JÁ FOI REALIZADA; o motivo da espera se não.
+
+    ⛔ NOTA DE CIRURGIA SÓ DEPOIS DE REALIZADA. Regra do Thiago em 23/12/2026:
+    *"lá no iClinic antigamente a gente só emitia quando a cirurgia fosse
+    realizada"*, e *"segura até a cirurgia aparecer na agenda com status de
+    finalizado"*.
+
+    Até aqui o gatilho era o ORÇAMENTO APROVADO, e o docstring deste arquivo
+    declarava que isso era uma suposição não verificada ("em 25/10 não havia
+    nenhum orçamento na CNN"). A suposição caiu no primeiro caso real: um
+    orçamento de R$ 8.361,60 aprovado em 22/12 para cirurgia marcada em
+    **08/01/2027** entrou na lista de emissão — nota antes do serviço existir.
+
+    ⚠️ E a cirurgia APARECE na agenda, ao contrário do que eu afirmei antes de
+    medir direito. Minha primeira varredura não achou nada e eu concluí que
+    cirurgia não entrava na agenda por acontecer em hospital; o erro era de
+    JANELA — eu havia procurado até 23/12 e a dela é em 08/01. Medido nos
+    quatro orçamentos com data de execução:
+
+        orc 2077520  exec 27/10  ->  FINALIZADO
+        orc 2110595  exec 11/12  ->  FINALIZADO
+        orc 2119096  exec 16/12  ->  FINALIZADO
+        orc 2126542  exec 08/01  ->  AGENDADO     (a que motivou isto)
+
+    Todas com `idTipoConsulta` 126578, e o status vira FINALIZADO quando
+    acontece — que é exatamente `cnn.compareceu`.
+
+    ⚠️ ORÇAMENTO SEM `dadosExecucao` TAMBÉM SEGURA. Cinco dos nove aprovados na
+    janela de 23/12 estavam sem o campo, e para esses não há como saber se
+    aconteceu. "Não sei" não é base para nota fiscal, e a recepção já recebe a
+    lista com o motivo — preencher a data na CnN destrava.
+    """
+    exec_ = (orc.get("dadosExecucao") or {}).get("dataExecucao")
+    if not exec_:
+        return "sem data de execução no orçamento (preencher na CnN)"
+    dia = exec_[:10]
+    br = f"{dia[8:10]}/{dia[5:7]}"
+    try:
+        evs = [e for e in _eventos_do_dia(dia)
+               if e.get("idPaciente") == id_paciente]
+    except cnn.CnnIndisponivel as exc:
+        # Falha de leitura NÃO libera: ver `AgendaIndisponivel`, mesma política.
+        return f"não consegui ler a agenda de {br} ({exc})"
+    if not evs:
+        return f"cirurgia em {br} e sem evento na agenda"
+    if not any(cnn.compareceu(e) for e in evs):
+        st = "/".join(sorted({e.get("status") or "?" for e in evs}))
+        return f"cirurgia em {br} ainda {st}"
+    return None
+
+
 def coletar(d0, d1, emitidas):
     diretos, cirurgias, sem_cpf = [], [], []
 
@@ -347,7 +410,12 @@ def coletar(d0, d1, emitidas):
             elif mot:
                 sem_cpf.append(item)
             elif origem == "cirurgia":
-                cirurgias.append(item)
+                espera = cirurgia_pendente(orc, pac.get("id"))
+                if espera:
+                    item["motivo"] = espera
+                    sem_cpf.append(item)
+                else:
+                    cirurgias.append(item)
             else:
                 diretos.append(item)
 
