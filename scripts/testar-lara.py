@@ -248,7 +248,16 @@ def ehCobranca(texto):
     A cobrança é, por construção, a prova de que a resposta NÃO foi entregue —
     tratá-la como entrega inverte exatamente o que ela informa.
     """
-    return "esperando aprovação" in texto
+    # ⚠️ TRÊS VARIANTES desde 22/12/2026, e o filtro nasceu cobrindo uma só.
+    # Naquele mesmo dia o texto da cobrança foi dividido em três (paciente
+    # recente, passada, velho demais) e as duas novas escaparam daqui: a suíte
+    # passou a contá-las como resposta da Lara e a acusar 7 falhas de
+    # `travessao` que eram o recado do host sobre si mesmo.
+    return (
+        "esperando aprovação" in texto
+        or "não paciente" in texto
+        or "Velho demais para enviar" in texto
+    )
 
 
 def espera_resposta(desde, limite_s=None, aprovar=True):

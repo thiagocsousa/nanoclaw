@@ -575,7 +575,7 @@ export function textoDaCobranca(
 
   if (ehGrupo(p.chatJid)) {
     return (
-      `🧪 *${p.codigo}* parado há ${idade} — *passada*, não paciente\n\n` +
+      `🧪 *${p.codigo}* parado há ${idade}: *passada*, não paciente\n\n` +
       'A suíte aprova sozinha. Não responda: um `ok` aqui entra no meio da ' +
       'medição.'
     );
@@ -583,7 +583,7 @@ export function textoDaCobranca(
 
   if (velho) {
     return (
-      `🗄️ *${p.codigo}* parado há *${idade}* — ${numeroDe(p.chatJid)}\n\n` +
+      `🗄️ *${p.codigo}* parado há *${idade}*, de ${numeroDe(p.chatJid)}\n\n` +
       'Velho demais para enviar: a resposta chegaria fora de contexto. ' +
       'Se ainda fizer falta, a recepção retoma a conversa à mão.'
     );

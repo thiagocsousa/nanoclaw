@@ -831,6 +831,41 @@ describe('textoDaCobranca', () => {
     expect(passou).not.toContain('ok BBBB');
   });
 
+
+  // ⛔ AS DUAS PONTAS, amarradas em 22/12/2026. Dividir o texto em três
+  // variantes fez as duas novas escaparem do `ehCobranca` do harness, e a
+  // passada contou o recado do host como resposta da Lara: 7 falhas de
+  // `travessao` que eram minhas, do mesmo dia. O travessão veio junto porque
+  // a suíte o proíbe globalmente e este texto cai no chat que ela lê.
+  it('nenhuma variante usa travessão, que a suíte proíbe', () => {
+    const variantes = [
+      { codigo: 'AAAA', quando: AG - 60_000, chatJid: PACIENTE },
+      { codigo: 'BBBB', quando: AG - 60_000, chatJid: GRUPO },
+      { codigo: 'CCCC', quando: AG - 3 * 86_400_000, chatJid: PACIENTE },
+    ];
+    for (const v of variantes) {
+      expect(mod.textoDaCobranca(v, AG)).not.toContain('—');
+    }
+  });
+
+  it('toda variante é reconhecível pelo filtro do harness', () => {
+    // As mesmas marcas que `ehCobranca`, em `scripts/testar-lara.py`, procura.
+    const MARCAS = [
+      'esperando aprovação',
+      'não paciente',
+      'Velho demais para enviar',
+    ];
+    const variantes = [
+      { codigo: 'AAAA', quando: AG - 60_000, chatJid: PACIENTE },
+      { codigo: 'BBBB', quando: AG - 60_000, chatJid: GRUPO },
+      { codigo: 'CCCC', quando: AG - 3 * 86_400_000, chatJid: PACIENTE },
+    ];
+    for (const v of variantes) {
+      const t = mod.textoDaCobranca(v, AG);
+      expect(MARCAS.some((m) => t.includes(m))).toBe(true);
+    }
+  });
+
   it('horário já marcado continua avisando', () => {
     const t = mod.textoDaCobranca(
       {
