@@ -167,6 +167,14 @@ ANTECEDENCIA_MINIMA_MIN = 120
 # combinado com o Thiago.
 MAX_DIAS_EXTRA = 2
 
+# Teto da API da CnN: `/executor-agenda/disponibilidade` recusa periodo maior
+# ("deve ser de no maximo 15 dias", HTTP 400). Nao e o alcance — a CnN responde
+# para qualquer data, medido ate 76 dias a frente em 23/12/2026.
+JANELA_MAX_DIAS = 15
+# Quantas janelas encadear quando NAO se acha nada. Tres cobrem ~45 dias, que
+# passa folgado do recesso mais longo que a clinica ja tirou.
+MAX_JANELAS = 3
+
 # ⚠️ O nome diz Unimed por história. Desde 21/12/2026 o mesmo número é o teto
 # da avaliação de catarata somando Unimed, IASPI e IPMT — ver `CONVENIOS_DA_COTA`.
 COTA_UNIMED_DIA = 5
@@ -427,12 +435,36 @@ def main():
         minimo,
     )
 
-    alvos = ([dia_pedido] if dia_pedido
-             else [hoje + timedelta(days=i) for i in range(a.dias + 1)])
     # ⚠️ O filtro por dia-da-semana saiu com o JANELAS. Quem diz se há
     # consultório é a CNN, por dia — inclusive feriado e bloqueio pontual, que
     # uma tabela de dias da semana nunca soube.
-    alvos = [d for d in alvos if d >= primeiro]
+    #
+    # ⛔ JANELAS ENCADEADAS, 23/12/2026. Antes era UMA lista de `--dias + 1`
+    # datas, e a busca morria no fim dela: janela inteira vazia virava "nenhuma
+    # vaga encontrada no período", sem olhar o dia seguinte ao horizonte.
+    #
+    # Isso é mentira num recesso. Em 23/12/2026 a agenda da Marina estava
+    # fechada de 24/12 a 30/12 e reabria em 04/01 — e a CnN responde para
+    # QUALQUER data: medido 20, 48 e 76 dias à frente, tudo normal. O teto de 15
+    # dias é o tamanho da JANELA por requisição, não o alcance.
+    #
+    # ⚠️ Só encadeia quando vem vazio, e o custo é baixo porque `Agenda` busca o
+    # horizonte inteiro em 2 requisições (ver o docstring dela) — não é uma por
+    # dia, apesar do que diz o comentário do `MAX_DIAS_EXTRA` logo abaixo, que
+    # é anterior ao lote de 25/10/2026. Então o pior caso são 6 requisições,
+    # e só no caminho em que hoje a resposta é "não tem" — que é a pior
+    # resposta para se dar errado.
+    if dia_pedido:
+        janelas = [[dia_pedido]] if dia_pedido >= primeiro else []
+    else:
+        janelas, base = [], primeiro
+        # A primeira respeita `--dias`; as de reforço usam o teto da API.
+        largura = min(a.dias + 1, JANELA_MAX_DIAS)
+        for _ in range(MAX_JANELAS):
+            janelas.append([base + timedelta(days=i) for i in range(largura)])
+            base += timedelta(days=largura)
+            largura = JANELA_MAX_DIAS
+    alvos = janelas[0] if janelas else []
 
     if dia_pedido == hoje and tipo not in TIPOS_COM_ENCAIXE_HOJE:
         responder([f"{hoje.isoformat()}: encaixe no mesmo dia só para particular."],
@@ -459,81 +491,86 @@ def main():
     # campo de e-mail habilitar (45 s de orçamento), fazia login e pegava o
     # csrftoken — ~60 linhas de comentário sobre /dev/shm, tracker com DNS
     # quebrado e corrida perdida. Nada disso existe contra a API da CNN.
-    try:
-        agenda = Agenda(alvos[0].isoformat(), alvos[-1].isoformat())
-    except cnn.CnnIndisponivel as exc:
-        responder(cab + ["", f"Não consegui ler a agenda: {exc}"],
-                  vagas=[], recusas=[("horizonte", str(exc))])
-        return 1
-
-    extras = 0
-    for d in alvos:
-        ds = d.isoformat()
-        # cota e antecedência não dependem da agenda do dia: barre antes de buscar
-        # Vale para TODO perfil agora, não só para quem conta cota: o
-        # preparo de lente não tem nada a ver com convênio.
-        if d < minimo:
-            recusas.append((ds, f"antecedência mínima de {antec} dias"))
-            continue
-        agora = datetime.now(TZ)
-        minimo_hm = (agora.hour * 60 + agora.minute + ANTECEDENCIA_MINIMA_MIN
-                     if d == agora.date() else None)
+    for alvos in janelas:
         try:
-            livres = agenda.livres(d)
-            ev = agenda.eventos(d)
-        except AgendaIndisponivel as exc:
-            recusas.append((ds, f"não consegui ler a agenda — {exc}"))
-            falhou_leitura = True
-            continue
-        if conta_cota:
-            _, _, por_conv = ocupacao(ev)
-            # Os convênios que enchem a cota DESTE perfil. O fallback é Unimed
-            # só — se alguém criar um perfil com cota e esquecer de declarar
-            # quais planos a enchem, o comportamento é o antigo, não "sem cota".
-            ids_cota = CONVENIOS_DA_COTA.get(a.perfil, {CONVENIO_UNIMED})
-            n_cota = sum(por_conv.get(i, 0) for i in ids_cota)
-            if n_cota >= COTA_UNIMED_DIA:
-                # ⚠️ DERIVADO de `cnn.NOME_DO_CONVENIO`, não escrito à mão. Era um
-                # ternário com "Unimed/IASPI/IPMT" chapado: acrescentar um 4º
-                # plano em `CONVENIOS_DA_COTA` fazia esta mensagem MENTIR sobre
-                # quais planos encheram a cota — e ela é a única linha que um
-                # humano lê quando um dia é recusado.
-                quais = "/".join(
-                    sorted(cnn.NOME_DO_CONVENIO.get(i, str(i)) for i in ids_cota))
-                recusas.append((ds, f"cota {quais} cheia ({n_cota}/{COTA_UNIMED_DIA})"))
-                continue
-        vs, motivo = vagas_do_dia(ev, d, pista, dur, a.hora, livres, minimo_hm)
-        if motivo:
-            recusas.append((f"{ds} {a.hora}", motivo))
-        achadas.extend(vs)
-        # Para no SEGUNDO dia com vaga, não no primeiro.
-        #
-        # Antes era `if achadas: break`, com a razão escrita "compactação
-        # é intradia: o dia mais cedo já resolve". Verdade para UMA vaga
-        # — e foi o que inviabilizou a decisão do Thiago de 19/10/2026,
-        # de oferecer duas opções em dias DISTINTOS: `achadas` nunca
-        # tinha mais de um dia, então o host caía sempre no fallback do
-        # mesmo dia e o paciente recebia "17:40 ou 18:00".
-        #
-        # A compactação continua intradia e o `sort` abaixo continua
-        # pondo o dia mais cedo primeiro: o segundo dia é alternativa,
-        # nunca preferência.
-        #
-        # ⚠️ TETO de dias extras, e ele é sobre TEMPO DE RESPOSTA, não
-        # só sobre o limite de 180 s: cada dia extra é uma requisição, e
-        # com 8 a resposta chegou a 68 s em produção. Ver MAX_DIAS_EXTRA.
-        if not a.todas:
-            dias_com_vaga = {v["data"] for v in achadas}
-            if len(dias_com_vaga) >= 2:
-                break
-            if achadas:
-                extras += 1
-                if extras >= MAX_DIAS_EXTRA:
-                    break
+            agenda = Agenda(alvos[0].isoformat(), alvos[-1].isoformat())
+        except cnn.CnnIndisponivel as exc:
+            responder(cab + ["", f"Não consegui ler a agenda: {exc}"],
+                      vagas=[], recusas=[("horizonte", str(exc))])
+            return 1
 
-        # Data primeiro: "próximo slot disponível" quer dizer o mais cedo. A compactação
-        # desempata DENTRO do dia — é por isso que o break acima, no dia mais cedo que
-        # tem vaga, não descarta nada melhor.
+        extras = 0
+        for d in alvos:
+            ds = d.isoformat()
+            # cota e antecedência não dependem da agenda do dia: barre antes de buscar
+            # Vale para TODO perfil agora, não só para quem conta cota: o
+            # preparo de lente não tem nada a ver com convênio.
+            if d < minimo:
+                recusas.append((ds, f"antecedência mínima de {antec} dias"))
+                continue
+            agora = datetime.now(TZ)
+            minimo_hm = (agora.hour * 60 + agora.minute + ANTECEDENCIA_MINIMA_MIN
+                         if d == agora.date() else None)
+            try:
+                livres = agenda.livres(d)
+                ev = agenda.eventos(d)
+            except AgendaIndisponivel as exc:
+                recusas.append((ds, f"não consegui ler a agenda — {exc}"))
+                falhou_leitura = True
+                continue
+            if conta_cota:
+                _, _, por_conv = ocupacao(ev)
+                # Os convênios que enchem a cota DESTE perfil. O fallback é Unimed
+                # só — se alguém criar um perfil com cota e esquecer de declarar
+                # quais planos a enchem, o comportamento é o antigo, não "sem cota".
+                ids_cota = CONVENIOS_DA_COTA.get(a.perfil, {CONVENIO_UNIMED})
+                n_cota = sum(por_conv.get(i, 0) for i in ids_cota)
+                if n_cota >= COTA_UNIMED_DIA:
+                    # ⚠️ DERIVADO de `cnn.NOME_DO_CONVENIO`, não escrito à mão. Era um
+                    # ternário com "Unimed/IASPI/IPMT" chapado: acrescentar um 4º
+                    # plano em `CONVENIOS_DA_COTA` fazia esta mensagem MENTIR sobre
+                    # quais planos encheram a cota — e ela é a única linha que um
+                    # humano lê quando um dia é recusado.
+                    quais = "/".join(
+                        sorted(cnn.NOME_DO_CONVENIO.get(i, str(i)) for i in ids_cota))
+                    recusas.append((ds, f"cota {quais} cheia ({n_cota}/{COTA_UNIMED_DIA})"))
+                    continue
+            vs, motivo = vagas_do_dia(ev, d, pista, dur, a.hora, livres, minimo_hm)
+            if motivo:
+                recusas.append((f"{ds} {a.hora}", motivo))
+            achadas.extend(vs)
+            # Para no SEGUNDO dia com vaga, não no primeiro.
+            #
+            # Antes era `if achadas: break`, com a razão escrita "compactação
+            # é intradia: o dia mais cedo já resolve". Verdade para UMA vaga
+            # — e foi o que inviabilizou a decisão do Thiago de 19/10/2026,
+            # de oferecer duas opções em dias DISTINTOS: `achadas` nunca
+            # tinha mais de um dia, então o host caía sempre no fallback do
+            # mesmo dia e o paciente recebia "17:40 ou 18:00".
+            #
+            # A compactação continua intradia e o `sort` abaixo continua
+            # pondo o dia mais cedo primeiro: o segundo dia é alternativa,
+            # nunca preferência.
+            #
+            # ⚠️ TETO de dias extras, e ele é sobre TEMPO DE RESPOSTA, não
+            # só sobre o limite de 180 s: cada dia extra é uma requisição, e
+            # com 8 a resposta chegou a 68 s em produção. Ver MAX_DIAS_EXTRA.
+            if not a.todas:
+                dias_com_vaga = {v["data"] for v in achadas}
+                if len(dias_com_vaga) >= 2:
+                    break
+                if achadas:
+                    extras += 1
+                    if extras >= MAX_DIAS_EXTRA:
+                        break
+
+            # Data primeiro: "próximo slot disponível" quer dizer o mais cedo. A compactação
+            # desempata DENTRO do dia — é por isso que o break acima, no dia mais cedo que
+            # tem vaga, não descarta nada melhor.
+
+        # Achou nesta janela: a proxima so existe para o caso vazio.
+        if achadas:
+            break
     achadas.sort(key=lambda v: (v["data"], v["buraco_resultante"], v["inicio"]))
     # Até 3 por dia, dos 2 primeiros dias — e não as 3 melhores no geral.
     #
