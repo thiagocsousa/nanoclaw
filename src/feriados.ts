@@ -76,6 +76,16 @@ export const FERIADOS: ReadonlySet<string> = new Set([
   // concordam. Corpus Christi (27/05) é municipal em Teresina E nacional,
   // então já estava acima. Carnaval é PONTO FACULTATIVO, não feriado, e por
   // isso 08 e 09/02 entram como nacionais mas 10/02 (Cinzas) não entra.
+  //
+  // ⚠️ E A CLÍNICA FECHA NOS TRÊS, confirmado pelo Thiago em 23/12/2026. Isso
+  // é o que importa aqui, não a lei: esta tabela não decide se EXISTE VAGA —
+  // quem decide é a CnN, que já desconta feriado e bloqueio pontual por dia
+  // (ver `iclinic_vagas.py`, que removeu a tabela local de dias da semana por
+  // esse motivo). O que esta tabela decide é se a LARA LIGA naquela noite e o
+  // que ela promete sobre o retorno da RECEPÇÃO. Logo, uma data aqui que a
+  // clínica na verdade abre faz a Lara anunciar fechado num dia aberto — o
+  // erro inverso do que o comentário antigo alertava, e por isso a pergunta
+  // foi feita antes de deixar as três.
   '2027-08-16', // Aniversário de Teresina       — municipal
   '2027-10-19', // Dia do Piauí                  — estadual
   '2027-12-08', // Nossa Senhora da Conceição    — municipal
