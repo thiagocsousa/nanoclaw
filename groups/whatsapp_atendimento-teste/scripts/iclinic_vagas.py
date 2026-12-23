@@ -171,9 +171,22 @@ MAX_DIAS_EXTRA = 2
 # ("deve ser de no maximo 15 dias", HTTP 400). Nao e o alcance — a CnN responde
 # para qualquer data, medido ate 76 dias a frente em 23/12/2026.
 JANELA_MAX_DIAS = 15
-# Quantas janelas encadear quando NAO se acha nada. Tres cobrem ~45 dias, que
-# passa folgado do recesso mais longo que a clinica ja tirou.
-MAX_JANELAS = 3
+# Quantas janelas encadear quando NAO se acha nada. Quatro de 15 dias cobrem
+# ~60 dias: "pode procurar pelos proximos 2 meses, sem problemas" (Thiago,
+# 23/12/2026), depois de ver que o recesso de fim de ano deixava a primeira
+# janela inteira vazia.
+#
+# ⚠️ O custo vive SO no caminho vazio: 4 janelas x 2 requisicoes = 8, contra as
+# 2 de quem acha vaga na primeira. Medido em 23/12 com duas janelas: 2,4 s
+# incluindo a subida do container.
+#
+# ⚠️ As 8 requisicoes sao TEORICAS. Tentei forcar as quatro janelas vazias em
+# 23/12/2026 e nao consegui: com `--antecedencia 120` a CnN devolveu vaga em
+# 23/04/2027, porque a grade da Marina e recorrente e esta publicada muito
+# alem de 60 dias. Entao, na pratica, o encadeamento para na segunda janela —
+# a primeira versao deste comentario especulava o contrario, e a medicao
+# desmentiu.
+MAX_JANELAS = 4
 
 # ⚠️ O nome diz Unimed por história. Desde 21/12/2026 o mesmo número é o teto
 # da avaliação de catarata somando Unimed, IASPI e IPMT — ver `CONVENIOS_DA_COTA`.
