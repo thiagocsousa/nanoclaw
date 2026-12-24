@@ -1626,6 +1626,41 @@ async function main(): Promise<void> {
           storeMessage(msg);
           return;
         }
+
+        // ⛔ FORMA DE COMANDO NUNCA VAI AO CLASSIFICADOR (24/12/2026).
+        //
+        // Quando o código não casa com pendência nenhuma — já aprovada, já
+        // entregue, ou digitada errada — o fluxo CAÍA para fora deste `if` e
+        // seguia para o agente, que lia "ok 396X" como paciente falando, não
+        // achava intenção e ESCALAVA. Medido na passada de 23/12: **140
+        // escalonamentos de "ok CODIGO"** em 83 turnos, contra 5 de mensagem de
+        // verdade. Cada aprovação envenenava a conversa, e por isso toda falha
+        // era do segundo turno em diante — o primeiro respondia, a aprovação
+        // dele quebrava o resto.
+        //
+        // ⚠️ E NÃO É SÓ DO TESTE. Em janeiro, com a observação ligada, a Marina
+        // responde `ok 4F2K` no grupo financeiro: a aprovação dela viraria
+        // escalonamento do mesmo jeito, e alguém receberia "Não consigo te
+        // ajudar com isso no momento" por ter aprovado uma resposta.
+        //
+        // ⚠️ `!podeDarBaixa` preserva o fallthrough documentado acima: onde o
+        // chat também dá baixa de escalonamento, o `ok` que não é pendência
+        // ainda tem de chegar lá. Só corta quando não há mais nada adiante.
+        if (codigo && !podeDarBaixa(chatJid)) {
+          logger.info(
+            { chatJid, codigo },
+            'revisão: `ok` sem pendência — respondido, NÃO classificado',
+          );
+          findChannel(channels, chatJid)
+            ?.sendMessage(
+              chatJid,
+              `não achei *${codigo}* na fila (já aprovado, já enviado, ou ` +
+                `código errado).`,
+            )
+            .catch((err) => logger.warn({ err, codigo }, 'revisão: ack falhou'));
+          storeMessage(msg);
+          return;
+        }
       }
 
       // Baixa de escalonamento: "ok E7K2" de quem recebe a cobrança.
