@@ -25,7 +25,7 @@
  */
 import { readEnvFile } from './env.js';
 
-import { ehFeriado } from './feriados.js';
+import { ehFeriado, ehRecesso } from './feriados.js';
 
 const envConfig = readEnvFile([
   'EXPEDIENTE_FOLDERS',
@@ -343,7 +343,13 @@ const LARA_SABADO_FIM = minutosDe('LARA_SABADO_FIM', '12:00');
 
 export function janelaDaLara(agora: Date | number = new Date()): boolean {
   const d = typeof agora === 'number' ? new Date(agora) : agora;
-  if (ehFeriado(dataLocal(d))) return false;
+  // ⛔ FERIADO FECHA, RECESSO NÃO. Ver `RECESSOS` em `feriados.ts`: o recesso
+  // está em `FERIADOS` porque é dia NÃO ÚTIL — a recepção não volta amanhã —,
+  // mas isso não é motivo para a Lara calar. Em 24/12/2026 o recesso entrou na
+  // tabela e a desligou por 11 dias, comendo justamente a janela em que o
+  // Thiago queria simular antes da observação de janeiro.
+  const dia = dataLocal(d);
+  if (ehFeriado(dia) && !ehRecesso(dia)) return false;
   const { diaSemana, hora, minuto } = horaLocal(d);
   const min = hora * 60 + minuto;
   if (diaSemana >= 1 && diaSemana <= 5)

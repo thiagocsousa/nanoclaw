@@ -5,6 +5,7 @@ import {
   janelaDaLara,
   textoDaJanelaDaLara,
 } from './expediente.js';
+import { ehDiaUtil, proximoDiaUtil } from './feriados.js';
 
 /**
  * A janela da Lara, pedida pelo Thiago em 21/12/2026: segunda a sexta das 18h
@@ -103,5 +104,47 @@ describe('a janela da Lara', () => {
     expect(textoDaJanelaDaLara()).toBe(
       'de segunda a sexta das 18h às 22h, e aos sábados das 8h às 12h',
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ⛔ FERIADO FECHA, RECESSO NÃO (24/12/2026).
+//
+// O recesso de fim de ano entrou em `FERIADOS` porque é dia NÃO ÚTIL — a
+// recepção não volta amanhã, volta dia 4. Mas isso desligou a Lara por 11 dias,
+// e o Thiago queria justamente SIMULAR nessa janela, antes da observação de
+// janeiro e da produção em fevereiro. O recesso teria comido o período inteiro.
+//
+// Então as duas perguntas se separaram: `ehDiaUtil` conta o recesso,
+// `janelaDaLara` não.
+// ---------------------------------------------------------------------------
+describe('recesso não fecha a janela, feriado fecha', () => {
+  const as19h = (ano: number, mes: number, dia: number) =>
+    new Date(Date.UTC(ano, mes - 1, dia, 22)); // 19h em Teresina
+
+  it('no recesso a Lara ATENDE, mas o dia não é útil', () => {
+    for (const [m, d] of [
+      [12, 24],
+      [12, 28],
+      [12, 30],
+      [1, 3],
+    ] as const) {
+      const ano = m === 12 ? 2026 : 2027;
+      // 03/01/2027 é domingo: a janela fecha por ser domingo, não por recesso.
+      if (!(m === 1 && d === 3)) {
+        expect(janelaDaLara(as19h(ano, m, d)), `${d}/${m} janela`).toBe(true);
+      }
+      expect(ehDiaUtil([ano, m, d]), `${d}/${m} dia útil`).toBe(false);
+    }
+  });
+
+  it('em feriado de verdade a Lara CALA', () => {
+    expect(janelaDaLara(as19h(2026, 12, 25)), 'Natal').toBe(false);
+    expect(janelaDaLara(as19h(2027, 1, 1)), 'Ano Novo').toBe(false);
+  });
+
+  it('e a recepção volta no dia certo, apesar da janela aberta', () => {
+    // A Lara atende em 24/12 e, se precisar escalar, promete o dia 4 — não o 25.
+    expect(proximoDiaUtil([2026, 12, 24])).toEqual([2027, 1, 4]);
   });
 });

@@ -134,6 +134,43 @@ export type Dia = readonly [ano: number, mes: number, dia: number];
 const iso = ([a, m, d]: Dia): string =>
   `${a}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 
+/**
+ * As datas de `FERIADOS` que são RECESSO DA CLÍNICA, não feriado de calendário.
+ *
+ * ⛔ A distinção nasceu em 24/12/2026, horas depois de o recesso entrar, porque
+ * as duas coisas brigavam:
+ *
+ * | pergunta | o recesso conta? |
+ * |---|---|
+ * | quando a recepção volta? (`ehDiaUtil`) | **sim** — senão a Lara promete "amanhã" e a recepção só vem dia 4 |
+ * | a Lara abre turno? (`janelaDaLara`) | **não** — recesso não é motivo para ela calar |
+ *
+ * Com o recesso valendo para os dois, a Lara ficou desligada 11 dias — e o
+ * Thiago queria justamente **simular** nessa janela, antes da observação em
+ * janeiro e da produção em fevereiro. O recesso teria comido o período de
+ * simulação inteiro.
+ *
+ * ⚠️ É um SUBCONJUNTO de `FERIADOS`, não uma tabela paralela: as três cópias
+ * (host + 2 Python) continuam idênticas, porque Python só precisa de "é dia
+ * útil?" e isso não muda. A distinção existe só onde ela importa.
+ */
+export const RECESSOS: ReadonlySet<string> = new Set([
+  '2026-12-24',
+  '2026-12-26',
+  '2026-12-27',
+  '2026-12-28',
+  '2026-12-29',
+  '2026-12-30',
+  '2026-12-31',
+  '2027-01-02',
+  '2027-01-03',
+]);
+
+/** A data é recesso da clínica (e não feriado de calendário)? */
+export function ehRecesso(d: Dia): boolean {
+  return RECESSOS.has(iso(d));
+}
+
 export function ehFeriado(d: Dia): boolean {
   return FERIADOS.has(iso(d));
 }
