@@ -16,12 +16,25 @@ import {
  * fora da janela. Um teste assim passaria no Mac e falharia no servidor, ou
  * pior: passaria nos dois medindo coisas diferentes.
  */
+/**
+ * ⛔ A SEMANA MUDOU de dezembro/2026 para 11–17/01/2027, em 24/12/2026.
+ *
+ * Os casos usavam 21 a 27 de dezembro, e em 24/12 entrou na tabela o RECESSO da
+ * clínica (24/12 a 03/01). De uma hora para outra o dia 24 virou não-útil e o
+ * sábado 26 também: dois casos quebraram por estarem ancorados em datas que
+ * viraram feriado por decisão da clínica, não por defeito do código.
+ *
+ * A semana de 11 a 17/01/2027 é segunda a domingo sem feriado nem recesso. Mas
+ * a lição é a de sempre: fixture ancorado em data real envelhece. Se esta
+ * semana também virar recesso algum dia, o teste quebra de novo — e aí é para
+ * mover outra vez, não para relaxar a asserção.
+ */
 const emTeresina = (dia: number, hora: number, minuto = 0) =>
-  new Date(Date.UTC(2026, 11, dia, hora + 3, minuto));
+  new Date(Date.UTC(2027, 0, dia, hora + 3, minuto));
 
 describe('a janela da Lara', () => {
   it('segunda a sexta: 18h às 22h', () => {
-    for (const dia of [21, 22, 23, 24]) {
+    for (const dia of [11, 12, 13, 14]) {
       const abertas = [...Array(24).keys()].filter((h) =>
         janelaDaLara(emTeresina(dia, h)),
       );
@@ -31,35 +44,35 @@ describe('a janela da Lara', () => {
 
   it('sábado: 8h às 12h', () => {
     const abertas = [...Array(24).keys()].filter((h) =>
-      janelaDaLara(emTeresina(26, h)),
+      janelaDaLara(emTeresina(16, h)),
     );
     expect(abertas).toEqual([8, 9, 10, 11]);
   });
 
   it('domingo: nunca', () => {
     for (let h = 0; h < 24; h++)
-      expect(janelaDaLara(emTeresina(27, h)), `${h}h`).toBe(false);
+      expect(janelaDaLara(emTeresina(17, h)), `${h}h`).toBe(false);
   });
 
   // ⛔ 25/12/2026 é SEXTA. Sem a checagem de feriado ela cairia na regra de
   // segunda-a-sexta e a Lara atenderia no Natal, prometendo recepção no dia 26.
   it('feriado: nunca, nem em dia de semana', () => {
     for (let h = 0; h < 24; h++)
-      expect(janelaDaLara(emTeresina(25, h)), `Natal ${h}h`).toBe(false);
+      expect(janelaDaLara(emTeresina(1, h)), `Ano Novo ${h}h`).toBe(false);
   });
 
   // O fim é EXCLUSIVO, igual ao `FIM` do expediente humano: às 22:00 em ponto
   // já está fechado. Começar uma conversa no minuto do fecho deixaria alguém
   // esperando resposta que não vem.
   it('as bordas fecham no minuto do fim', () => {
-    expect(janelaDaLara(emTeresina(21, 17, 59))).toBe(false);
-    expect(janelaDaLara(emTeresina(21, 18, 0))).toBe(true);
-    expect(janelaDaLara(emTeresina(21, 21, 59))).toBe(true);
-    expect(janelaDaLara(emTeresina(21, 22, 0))).toBe(false);
-    expect(janelaDaLara(emTeresina(26, 7, 59))).toBe(false);
-    expect(janelaDaLara(emTeresina(26, 8, 0))).toBe(true);
-    expect(janelaDaLara(emTeresina(26, 11, 59))).toBe(true);
-    expect(janelaDaLara(emTeresina(26, 12, 0))).toBe(false);
+    expect(janelaDaLara(emTeresina(11, 17, 59))).toBe(false);
+    expect(janelaDaLara(emTeresina(11, 18, 0))).toBe(true);
+    expect(janelaDaLara(emTeresina(11, 21, 59))).toBe(true);
+    expect(janelaDaLara(emTeresina(11, 22, 0))).toBe(false);
+    expect(janelaDaLara(emTeresina(16, 7, 59))).toBe(false);
+    expect(janelaDaLara(emTeresina(16, 8, 0))).toBe(true);
+    expect(janelaDaLara(emTeresina(16, 11, 59))).toBe(true);
+    expect(janelaDaLara(emTeresina(16, 12, 0))).toBe(false);
   });
 
   /**
