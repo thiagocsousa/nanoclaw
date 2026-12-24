@@ -53,6 +53,33 @@ export const FERIADOS: ReadonlySet<string> = new Set([
   '2026-11-15',
   '2026-11-20',
   '2026-12-25',
+  // ⬇️ RECESSO DE FIM DE ANO, 24/12/2026 a 03/01/2027. A clínica NÃO trabalha,
+  // confirmado pelo Thiago em 24/12/2026 — e antes disso pela própria CnN, que
+  // responde "não há consultório neste dia" para 24, 29, 30 e 31/12 e só volta
+  // a ter vaga em 04/01.
+  //
+  // ⛔ ISTO NÃO É FERIADO, e é por isso que escapou. Em 23/12 eu acrescentei os
+  // feriados locais de 2027 e ainda assim a Lara tratou a véspera de Natal como
+  // dia útil: prometeu a pacientes que "a recepção resolve isso amanhã, a
+  // partir das 7h30" na noite de 23/12. A recepção só volta dia 4. As
+  // mensagens já tinham saído quando o Thiago percebeu.
+  //
+  // ⚠️ 26/12 e 02/01 são SÁBADO, e entram por isso: `ehDiaUtil` já os excluiria,
+  // mas `janelaDaLara` tem turno de sábado (08h–12h) e sem a data aqui ela
+  // abriria.
+  //
+  // ⚠️ E ISTO VENCE TODO ANO. Recesso é decisão da clínica, não data de
+  // calendário — não dá para derivar. Ver a nota sobre o conserto durável no
+  // fim deste arquivo.
+  '2026-12-24',
+  '2026-12-26',
+  '2026-12-27',
+  '2026-12-28',
+  '2026-12-29',
+  '2026-12-30',
+  '2026-12-31',
+  '2027-01-02',
+  '2027-01-03',
   // 2027 — Páscoa: 28/mar
   '2027-01-01',
   '2027-02-08',

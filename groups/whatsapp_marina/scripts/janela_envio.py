@@ -40,6 +40,16 @@ FERIADOS = {
     date(2026, 11, 15),  # Proclamação da República
     date(2026, 11, 20),  # Consciência Negra
     date(2026, 12, 25),  # Natal
+    # RECESSO 24/12/2026 a 03/01/2027 (clinica fechada, nao e feriado).
+    date(2026, 12, 24),
+    date(2026, 12, 26),
+    date(2026, 12, 27),
+    date(2026, 12, 28),
+    date(2026, 12, 29),
+    date(2026, 12, 30),
+    date(2026, 12, 31),
+    date(2027, 1, 2),
+    date(2027, 1, 3),
     # 2027 — Páscoa: 28/mar
     date(2027, 1, 1),
     date(2027, 2, 8),

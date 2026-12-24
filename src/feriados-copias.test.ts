@@ -80,8 +80,17 @@ describe('o cálculo de dia útil', () => {
   });
 
   it('pula o feriado, não só o fim de semana', () => {
-    // 25/12/2026 é sexta: de quinta 24 o próximo útil é segunda 28.
-    expect(proximoDiaUtil([2026, 12, 24])).toEqual([2026, 12, 28]);
+    // ⛔ ERA `[2026, 12, 28]`, e a troca é o RECESSO de 24/12/2026 a 03/01/2027.
+    //
+    // A asserção antiga dizia "de quinta 24 o próximo útil é segunda 28", o que
+    // era verdade para um ano sem recesso. Em 23/12/2026 a Lara prometeu a
+    // pacientes que "a recepção resolve isso amanhã" na véspera de Natal, e a
+    // recepção só voltou dia 4 — o Thiago percebeu, a CnN confirmou ("não há
+    // consultório" em 24, 29, 30 e 31/12) e as datas entraram na tabela.
+    //
+    // Este teste falhando foi o aviso certo na hora certa: mudar a tabela MUDA
+    // o que a Lara promete, e tem de ser visto.
+    expect(proximoDiaUtil([2026, 12, 24])).toEqual([2027, 1, 4]);
     // 7/9/2026 é segunda: de sexta 4 o próximo útil é terça 8.
     expect(proximoDiaUtil([2026, 9, 4])).toEqual([2026, 9, 8]);
     // Carnaval 2026: segunda 16 e terça 17. De sexta 13, quarta 18.
