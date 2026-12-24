@@ -1139,9 +1139,17 @@ async function startMessageLoop(): Promise<void> {
       // ⛔ Dedup por id ANTES de avançar o cursor: o rowid muda quando a mesma
       // mensagem é reinserida, e o baileys reentrega. Avançar o cursor mesmo
       // para as repetidas é certo — elas já foram despachadas.
-      const messages = lidas.filter((m) =>
-        primeiraVez(idsDespachados, m.id, 5000),
-      );
+      const messages = lidas
+        .filter((m) => primeiraVez(idsDespachados, m.id, 5000))
+        // ⛔ O SEGUNDO CAMINHO. Comando de revisão tratado AQUI também, e não
+        // só no `onMessage`: a passada injeta direto no banco, e por isso o
+        // `ok CODIGO` dela nunca passava pelo callback. Ver
+        // `trataComandoDeRevisao` — 140 escalonamentos de aprovação em uma
+        // noite saíram exatamente daqui.
+        //
+        // ⚠️ Filtra DEPOIS do dedup: um `ok` reentregue não deve aprovar duas
+        // vezes, e o `primeiraVez` é quem garante isso.
+        .filter((m) => !trataComandoDeRevisao(m, m.chat_jid));
 
       if (lidas.length > 0) {
         lastRowid = newRowid;
@@ -1389,6 +1397,208 @@ function ensureContainerSystemRunning(): void {
   cleanupOrphans();
 }
 
+/**
+ * `ok CODIGO` / `nao CODIGO`: comando de revisão. Devolve true quando tratou.
+ *
+ * ⛔ EXTRAÍDO DO `onMessage` EM 24/12/2026, porque havia DOIS caminhos de
+ * mensagem e só um tratava aprovação:
+ *
+ * | caminho | quem usa | tratava? |
+ * |---|---|---|
+ * | `onMessage` (callback do canal) | mensagem real do WhatsApp | sim |
+ * | laço que lê o banco (`getNewMessages`) | linha injetada pela passada | **não** |
+ *
+ * A passada injeta direto no banco, então o `ok` dela ia inteiro ao agente, que
+ * o lia como paciente falando e ESCALAVA. Medido em 23/12: **140 escalonamentos
+ * de "ok CODIGO"** em 83 turnos, contra 5 de mensagem de verdade — e era isso
+ * que fazia toda falha ser do segundo turno em diante.
+ *
+ * ⚠️ Eu consertei o caminho errado primeiro. Em 24/12 pus a guarda só no
+ * callback, testei em produção e o `ok QQ77` escalou do mesmo jeito, com motivo
+ * "confirmação de template" — escrito pelo próprio agente, o que provou que ele
+ * tinha recebido a mensagem. Supor UM caminho onde há dois custou um ciclo
+ * inteiro de deploy e teste.
+ *
+ * Agora os dois chamam isto, e comando de revisão não chega ao classificador
+ * venha de onde vier.
+ */
+export function trataComandoDeRevisao(
+  msg: NewMessage,
+  chatJid: string,
+): boolean {
+  const trimmed = msg.content.trim();
+  // Aprovação de resposta: "ok R7K2" de quem recebe a revisão.
+  //
+  // Vem ANTES da baixa de escalonamento porque os dois usam o mesmo
+  // "ok XXXX": se o código for de uma resposta pendente, aprovar é o que
+  // se quis dizer. `aprovaEmQualquerPasta` devolve undefined quando não é,
+  // e aí o fluxo segue para a baixa.
+  if (!msg.is_bot_message && podeAprovar(chatJid)) {
+    const codigoOk = codigoDaBaixa(trimmed);
+    // ⛔ "nao CODIGO" é VEREDITO, nunca envio (21/12/2026). Ele existe
+    // porque dois meses de observação produziram 777 propostas e nenhum
+    // registro de acerto: `aprova` recusa em observação, de propósito, e o
+    // julgamento acontecia na cabeça de quem lia e sumia na rolagem do
+    // grupo. Sem contagem, "até eu confiar nela" não tem como chegar.
+    const codigoNao = codigoDoNao(trimmed);
+    const codigo = codigoOk ?? codigoNao;
+    const achadoP = codigo ? achaPendente(codigo) : undefined;
+
+    // ⚠️ Em observação `aprova` recusa e devolve undefined — e sem este
+    // aviso o fluxo cairia na baixa de escalonamento e o `ok` morreria em
+    // silêncio. Falhar calado é o pior desfecho: quem digitou acha que
+    // aprovou. Mesmo raciocínio do comentário do `REVISAO_JID`.
+    const pendenteEmObservacao =
+      !!achadoP && emObservacao(achadoP.folder, achadoP.pendente.chatJid);
+
+    // O "nao" nunca envia, dentro ou fora de observação: ele diz que a
+    // resposta estava errada. Registra e responde.
+    if (codigoNao && achadoP) {
+      registraVeredito(achadoP.folder, achadoP.pendente, false);
+      logger.info(
+        { codigo, intencao: achadoP.pendente.intencao },
+        'veredito: proposta julgada ERRADA',
+      );
+      findChannel(channels, chatJid)
+        ?.sendMessage(
+          chatJid,
+          `✍️ ${codigo} registrado como *errado*. Nada foi enviado.`,
+        )
+        .catch((err) => logger.warn({ err }, 'veredito: aviso falhou'));
+      return true;
+    }
+
+    if (pendenteEmObservacao && achadoP) {
+      // ⛔ GRAVA O VEREDITO ANTES de recusar o envio. A trava é a mesma de
+      // sempre — nada sai ao paciente —, mas agora o `ok` deixa rastro em
+      // vez de só um aviso que some.
+      registraVeredito(achadoP.folder, achadoP.pendente, true);
+      logger.warn(
+        { codigo },
+        'observação: `ok` recusado, veredito CERTO registrado',
+      );
+      findChannel(channels, chatJid)
+        ?.sendMessage(
+          chatJid,
+          `✍️ ${codigo} registrado como *certo*.\n\n` +
+            `👁️ NÃO foi enviado: estamos em modo observação, e quem ` +
+            `responde o paciente é a secretária.`,
+        )
+        .catch((err) =>
+          logger.warn({ err }, 'observação: aviso do `ok` falhou'),
+        );
+      return true;
+    }
+    const achado = codigo ? aprovaEmQualquerPasta(codigo) : undefined;
+    if (achado) {
+      const { pendente } = achado;
+      const canalPaciente = findChannel(channels, pendente.chatJid);
+      // VERBATIM: a guarda já inspecionou e a cadência já não se aplica —
+      // o tempo de revisão foi a espera. Em sequência, para as duas partes
+      // chegarem na ordem.
+      // ⚠️ A pendência só sai da fila DEPOIS da entrega, e o "enviado" só
+      // é dito depois também. Antes disso, um reinício ou uma falha de rede
+      // no meio apagava a única cópia da resposta — e deixava o paciente
+      // sem a confirmação de uma consulta já marcada na agenda. Achado do
+      // review adversarial do Codex em 19/10/2026.
+      void (async () => {
+        for (const parte of pendente.partes) {
+          // `revisao`: isto foi aprovado por uma PESSOA. Sem declarar, a
+          // política de egresso trataria como `turno` e barraria a
+          // aprovação do humano — a trava viraria uma prisão.
+          await canalPaciente?.sendMessage(
+            pendente.chatJid,
+            parte,
+            'revisao',
+          );
+        }
+        concluiEnvio(achado.folder, pendente.codigo);
+        logger.info(
+          { codigo: pendente.codigo, partes: pendente.partes.length },
+          'revisão: aprovada e entregue ao paciente',
+        );
+        findChannel(channels, chatJid)
+          ?.sendMessage(
+            chatJid,
+            `✅ ${pendente.codigo} enviado ao paciente.`,
+          )
+          .catch((err) => logger.warn({ err }, 'revisão: ack falhou'));
+      })().catch((err) => {
+        // Volta para a fila: alguém tem de poder tentar de novo.
+        devolveAFila(achado.folder, pendente.codigo);
+        logger.error(
+          { err, codigo: pendente.codigo },
+          'revisão: envio falhou, pendência devolvida à fila',
+        );
+        findChannel(channels, chatJid)?.sendMessage(
+          chatJid,
+          `⚠️ ${pendente.codigo} NÃO foi entregue. Responda *ok ${pendente.codigo}* de novo.`,
+        );
+      });
+      storeMessage(msg);
+      return true;
+    }
+
+    // ⛔ FORMA DE COMANDO NUNCA VAI AO CLASSIFICADOR (24/12/2026).
+    //
+    // Quando o código não casa com pendência nenhuma — já aprovada, já
+    // entregue, ou digitada errada — o fluxo CAÍA para fora deste `if` e
+    // seguia para o agente, que lia "ok 396X" como paciente falando, não
+    // achava intenção e ESCALAVA. Medido na passada de 23/12: **140
+    // escalonamentos de "ok CODIGO"** em 83 turnos, contra 5 de mensagem de
+    // verdade. Cada aprovação envenenava a conversa, e por isso toda falha
+    // era do segundo turno em diante — o primeiro respondia, a aprovação
+    // dele quebrava o resto.
+    //
+    // ⚠️ E NÃO É SÓ DO TESTE. Em janeiro, com a observação ligada, a Marina
+    // responde `ok 4F2K` no grupo financeiro: a aprovação dela viraria
+    // escalonamento do mesmo jeito, e alguém receberia "Não consigo te
+    // ajudar com isso no momento" por ter aprovado uma resposta.
+    //
+    // ⚠️ `!podeDarBaixa` preserva o fallthrough documentado acima: onde o
+    // chat também dá baixa de escalonamento, o `ok` que não é pendência
+    // ainda tem de chegar lá. Só corta quando não há mais nada adiante.
+    if (codigo && !podeDarBaixa(chatJid)) {
+      logger.info(
+        { chatJid, codigo },
+        'revisão: `ok` sem pendência — respondido, NÃO classificado',
+      );
+      findChannel(channels, chatJid)
+        ?.sendMessage(
+          chatJid,
+          `não achei *${codigo}* na fila (já aprovado, já enviado, ou ` +
+            `código errado).`,
+        )
+        .catch((err) =>
+          logger.warn({ err, codigo }, 'revisão: ack falhou'),
+        );
+      storeMessage(msg);
+      return true;
+    }
+  }
+
+  // Baixa de escalonamento: "ok E7K2" de quem recebe a cobrança.
+  if (!msg.is_bot_message && podeDarBaixa(chatJid)) {
+    const codigo = codigoDaBaixa(trimmed);
+    if (codigo) {
+      const baixada = baixaPorCodigo(codigo);
+      const resposta = baixada
+        ? `✅ ${codigo} baixado: ${baixada.motivo}`
+        : `não achei ${codigo} em aberto (já baixado, ou código errado)`;
+      const canal = findChannel(channels, chatJid);
+      canal
+        ?.sendMessage(chatJid, resposta)
+        .catch((err) =>
+          logger.warn({ err, codigo }, 'escalation-sla: ack falhou'),
+        );
+      storeMessage(msg);
+      return true;
+    }
+  }
+  return false;
+}
+
+
 async function main(): Promise<void> {
   ensureContainerSystemRunning();
   initDatabase();
@@ -1515,172 +1725,9 @@ async function main(): Promise<void> {
         return;
       }
 
-      // Aprovação de resposta: "ok R7K2" de quem recebe a revisão.
-      //
-      // Vem ANTES da baixa de escalonamento porque os dois usam o mesmo
-      // "ok XXXX": se o código for de uma resposta pendente, aprovar é o que
-      // se quis dizer. `aprovaEmQualquerPasta` devolve undefined quando não é,
-      // e aí o fluxo segue para a baixa.
-      if (!msg.is_bot_message && podeAprovar(chatJid)) {
-        const codigoOk = codigoDaBaixa(trimmed);
-        // ⛔ "nao CODIGO" é VEREDITO, nunca envio (21/12/2026). Ele existe
-        // porque dois meses de observação produziram 777 propostas e nenhum
-        // registro de acerto: `aprova` recusa em observação, de propósito, e o
-        // julgamento acontecia na cabeça de quem lia e sumia na rolagem do
-        // grupo. Sem contagem, "até eu confiar nela" não tem como chegar.
-        const codigoNao = codigoDoNao(trimmed);
-        const codigo = codigoOk ?? codigoNao;
-        const achadoP = codigo ? achaPendente(codigo) : undefined;
-
-        // ⚠️ Em observação `aprova` recusa e devolve undefined — e sem este
-        // aviso o fluxo cairia na baixa de escalonamento e o `ok` morreria em
-        // silêncio. Falhar calado é o pior desfecho: quem digitou acha que
-        // aprovou. Mesmo raciocínio do comentário do `REVISAO_JID`.
-        const pendenteEmObservacao =
-          !!achadoP && emObservacao(achadoP.folder, achadoP.pendente.chatJid);
-
-        // O "nao" nunca envia, dentro ou fora de observação: ele diz que a
-        // resposta estava errada. Registra e responde.
-        if (codigoNao && achadoP) {
-          registraVeredito(achadoP.folder, achadoP.pendente, false);
-          logger.info(
-            { codigo, intencao: achadoP.pendente.intencao },
-            'veredito: proposta julgada ERRADA',
-          );
-          findChannel(channels, chatJid)
-            ?.sendMessage(
-              chatJid,
-              `✍️ ${codigo} registrado como *errado*. Nada foi enviado.`,
-            )
-            .catch((err) => logger.warn({ err }, 'veredito: aviso falhou'));
-          return;
-        }
-
-        if (pendenteEmObservacao && achadoP) {
-          // ⛔ GRAVA O VEREDITO ANTES de recusar o envio. A trava é a mesma de
-          // sempre — nada sai ao paciente —, mas agora o `ok` deixa rastro em
-          // vez de só um aviso que some.
-          registraVeredito(achadoP.folder, achadoP.pendente, true);
-          logger.warn(
-            { codigo },
-            'observação: `ok` recusado, veredito CERTO registrado',
-          );
-          findChannel(channels, chatJid)
-            ?.sendMessage(
-              chatJid,
-              `✍️ ${codigo} registrado como *certo*.\n\n` +
-                `👁️ NÃO foi enviado: estamos em modo observação, e quem ` +
-                `responde o paciente é a secretária.`,
-            )
-            .catch((err) =>
-              logger.warn({ err }, 'observação: aviso do `ok` falhou'),
-            );
-          return;
-        }
-        const achado = codigo ? aprovaEmQualquerPasta(codigo) : undefined;
-        if (achado) {
-          const { pendente } = achado;
-          const canalPaciente = findChannel(channels, pendente.chatJid);
-          // VERBATIM: a guarda já inspecionou e a cadência já não se aplica —
-          // o tempo de revisão foi a espera. Em sequência, para as duas partes
-          // chegarem na ordem.
-          // ⚠️ A pendência só sai da fila DEPOIS da entrega, e o "enviado" só
-          // é dito depois também. Antes disso, um reinício ou uma falha de rede
-          // no meio apagava a única cópia da resposta — e deixava o paciente
-          // sem a confirmação de uma consulta já marcada na agenda. Achado do
-          // review adversarial do Codex em 19/10/2026.
-          void (async () => {
-            for (const parte of pendente.partes) {
-              // `revisao`: isto foi aprovado por uma PESSOA. Sem declarar, a
-              // política de egresso trataria como `turno` e barraria a
-              // aprovação do humano — a trava viraria uma prisão.
-              await canalPaciente?.sendMessage(
-                pendente.chatJid,
-                parte,
-                'revisao',
-              );
-            }
-            concluiEnvio(achado.folder, pendente.codigo);
-            logger.info(
-              { codigo: pendente.codigo, partes: pendente.partes.length },
-              'revisão: aprovada e entregue ao paciente',
-            );
-            findChannel(channels, chatJid)
-              ?.sendMessage(
-                chatJid,
-                `✅ ${pendente.codigo} enviado ao paciente.`,
-              )
-              .catch((err) => logger.warn({ err }, 'revisão: ack falhou'));
-          })().catch((err) => {
-            // Volta para a fila: alguém tem de poder tentar de novo.
-            devolveAFila(achado.folder, pendente.codigo);
-            logger.error(
-              { err, codigo: pendente.codigo },
-              'revisão: envio falhou, pendência devolvida à fila',
-            );
-            findChannel(channels, chatJid)?.sendMessage(
-              chatJid,
-              `⚠️ ${pendente.codigo} NÃO foi entregue. Responda *ok ${pendente.codigo}* de novo.`,
-            );
-          });
-          storeMessage(msg);
-          return;
-        }
-
-        // ⛔ FORMA DE COMANDO NUNCA VAI AO CLASSIFICADOR (24/12/2026).
-        //
-        // Quando o código não casa com pendência nenhuma — já aprovada, já
-        // entregue, ou digitada errada — o fluxo CAÍA para fora deste `if` e
-        // seguia para o agente, que lia "ok 396X" como paciente falando, não
-        // achava intenção e ESCALAVA. Medido na passada de 23/12: **140
-        // escalonamentos de "ok CODIGO"** em 83 turnos, contra 5 de mensagem de
-        // verdade. Cada aprovação envenenava a conversa, e por isso toda falha
-        // era do segundo turno em diante — o primeiro respondia, a aprovação
-        // dele quebrava o resto.
-        //
-        // ⚠️ E NÃO É SÓ DO TESTE. Em janeiro, com a observação ligada, a Marina
-        // responde `ok 4F2K` no grupo financeiro: a aprovação dela viraria
-        // escalonamento do mesmo jeito, e alguém receberia "Não consigo te
-        // ajudar com isso no momento" por ter aprovado uma resposta.
-        //
-        // ⚠️ `!podeDarBaixa` preserva o fallthrough documentado acima: onde o
-        // chat também dá baixa de escalonamento, o `ok` que não é pendência
-        // ainda tem de chegar lá. Só corta quando não há mais nada adiante.
-        if (codigo && !podeDarBaixa(chatJid)) {
-          logger.info(
-            { chatJid, codigo },
-            'revisão: `ok` sem pendência — respondido, NÃO classificado',
-          );
-          findChannel(channels, chatJid)
-            ?.sendMessage(
-              chatJid,
-              `não achei *${codigo}* na fila (já aprovado, já enviado, ou ` +
-                `código errado).`,
-            )
-            .catch((err) => logger.warn({ err, codigo }, 'revisão: ack falhou'));
-          storeMessage(msg);
-          return;
-        }
-      }
-
-      // Baixa de escalonamento: "ok E7K2" de quem recebe a cobrança.
-      if (!msg.is_bot_message && podeDarBaixa(chatJid)) {
-        const codigo = codigoDaBaixa(trimmed);
-        if (codigo) {
-          const baixada = baixaPorCodigo(codigo);
-          const resposta = baixada
-            ? `✅ ${codigo} baixado: ${baixada.motivo}`
-            : `não achei ${codigo} em aberto (já baixado, ou código errado)`;
-          const canal = findChannel(channels, chatJid);
-          canal
-            ?.sendMessage(chatJid, resposta)
-            .catch((err) =>
-              logger.warn({ err, codigo }, 'escalation-sla: ack falhou'),
-            );
-          storeMessage(msg);
-          return;
-        }
-      }
+      // Comando de revisão (`ok`/`nao`) nunca vai ao classificador.
+      // Ver `trataComandoDeRevisao`: os DOIS caminhos de mensagem chamam isto.
+      if (trataComandoDeRevisao(msg, chatJid)) return;
 
       // Sender allowlist drop mode: discard messages from denied senders before storing
       // ⚠️ `grupoDoChat`, não o mapa cru: a DM observada ENTRA no descarte por

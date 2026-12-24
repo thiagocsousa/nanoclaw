@@ -757,8 +757,16 @@ describe('o laço trata veredito sem enviar', () => {
       'registraVeredito(achadoP.folder, achadoP.pendente, true)',
     );
     // ⛔ E os dois RETORNAM antes de qualquer envio ao paciente.
-    expect(bloco).toMatch(/registrado como \*errado\*[\s\S]{0,400}return;/);
-    expect(bloco).toMatch(/modo observação[\s\S]{0,500}return;/);
+    // ⚠️ `return true;` desde 24/12/2026, não `return;`. O bloco saiu de dentro
+    // do `onMessage` e virou `trataComandoDeRevisao`, que devolve "tratei" —
+    // porque havia DOIS caminhos de mensagem e só um chamava este código: a
+    // passada injeta direto no banco e o `ok` dela ia inteiro ao agente.
+    //
+    // O que este teste checa continua sendo o mesmo: depois de registrar o
+    // veredito, o fluxo PARA. Se um dia alguém tirar o return, a resposta sai
+    // ao paciente em modo observação — que é o incidente de 20/10/2026.
+    expect(bloco).toMatch(/registrado como \*errado\*[\s\S]{0,400}return true;/);
+    expect(bloco).toMatch(/modo observação[\s\S]{0,500}return true;/);
   });
 
   // ⛔ O gate de contato novo afrouxa SÓ em observação. Fora dela ele barra,
