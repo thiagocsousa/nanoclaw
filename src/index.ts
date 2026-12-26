@@ -641,6 +641,17 @@ async function processGroupMessages(chatJid: string): Promise<boolean> {
   if (wantsTemplates(group.folder)) {
     const lista = listaDeIntencoes(group.folder);
     if (lista) prompt = `${lista}\n\n${prompt}`;
+    // O par da linha do caminho canalizado: juntas, elas dizem turno a turno se
+    // o classificador tinha o catálogo na mão. Ver o comentário lá.
+    logger.info(
+      {
+        chatJid,
+        comLista: !!lista,
+        chars: lista?.length ?? 0,
+        caminho: 'completo',
+      },
+      'Prompt montado com a lista de intenções',
+    );
   }
 
   // Advance cursor so the piping path in startMessageLoop won't re-fetch
@@ -1284,8 +1295,24 @@ async function startMessageLoop(): Promise<void> {
           const formatted = promptDaConversa(group, chatJid, messagesToSend);
 
           if (queue.sendMessage(chatJid, formatted)) {
-            logger.debug(
-              { chatJid, count: messagesToSend.length },
+            // ⛔ `info`, NÃO `debug` (26/12/2026). O limiar do logger é `info`,
+            // então esta linha nunca saía — e ela é a única que distingue os
+            // DOIS caminhos de prompt. Sem ela eu não conseguia dizer se um
+            // turno recebeu a lista de intenções ou não, e a investigação do
+            // T01–T06 parou aí: seis perguntas com critério escrito no
+            // catálogo foram rotuladas DESCONHECIDO com confiança 0,82–0,84.
+            //
+            // ⚠️ `comLista: false` é o fato que importa, e está escrito de
+            // propósito: este caminho NÃO repete a lista, por supor que "a
+            // sessão do agente já a tem do primeiro turno". É essa suposição
+            // que está sob suspeita.
+            logger.info(
+              {
+                chatJid,
+                count: messagesToSend.length,
+                comLista: false,
+                caminho: 'canalizado',
+              },
               'Piped messages to active container',
             );
             lastAgentTimestamp[chatJid] =
