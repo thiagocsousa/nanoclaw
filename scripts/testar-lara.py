@@ -42,6 +42,7 @@ import json
 import random
 import re
 import sqlite3
+import subprocess
 import string
 import sys
 import time
@@ -674,13 +675,85 @@ def escaladas():
         return 0
 
 
+# O nome do container do grupo, como o HOST o monta.
+#
+# ⛔ NÃO é `GRUPO_DIR.name`. O `container-runner.ts` faz
+# `group.folder.replace(/[^a-zA-Z0-9-]/g, '-')`, então o underscore vira hífen:
+# a pasta `whatsapp_atendimento-teste` produz
+# `nanoclaw-agent-whatsapp-atendimento-teste-<ts>`.
+#
+# ⚠️ Isto quase passou batido. A primeira versão filtrava pelo nome da pasta com
+# underscore: num teste contra a VM ela matou um container de mentira que eu
+# mesmo tinha nomeado assim e deixou o REAL vivo — o conserto teria sido inócuo
+# e silencioso, e a passada seguinte mediria igual sem ninguém notar. Testar
+# contra container de verdade foi o que pegou.
+PREFIXO_CONTAINER = "nanoclaw-agent-" + re.sub(
+    r"[^a-zA-Z0-9-]", "-", GRUPO_DIR.name
+)
+
+
+def derruba_container():
+    """Mata o container do grupo, para o cenário seguinte começar com sessão nova.
+
+    ⛔ ISTO FALTAVA, e era o buraco que fazia a suíte medir errado. Medido em
+    26/12/2026, com os MESMOS 40 cenários, mesmo código e mesma janela, rodando
+    numa fila de 40 em vez de dentro da de 131:
+
+        melhorou na fila curta:  9
+        piorou:                  0
+        igual:                  31
+
+    Nove a zero. Não-determinismo do modelo daria falhas nos DOIS sentidos.
+
+    `isola_cenario` apagava os arquivos do host e as mensagens do chat, mas o
+    CONTAINER sobrevivia — e com ele a sessão do agente. Depois de 100 cenários
+    a thread carregava os 100: o host ficava isolado e o modelo não. Isso
+    explicava três achados de uma vez:
+
+    - o bloco `T01`–`T06`: seis perguntas cujo critério está escrito no
+      catálogo (o `quando` do `medo_cirurgia` contém LITERALMENTE "morro de
+      medo de mexer no olho") foram rotuladas DESCONHECIDO com confiança
+      0,82–0,84 na fila longa, e **todas certas** quando rodadas sozinhas;
+    - o `T5: SEM RESPOSTA` dos cenários de 5+ turnos;
+    - a piora geral de quem roda tarde.
+
+    ⚠️ O PREÇO É TEMPO, e é grande: cada cenário passa a pagar um container
+    frio, que o teto deste arquivo estima em até 60 s. Numa passada de 172 isso
+    soma 1,5 a 3 h, e ela deixa de caber numa janela só. Decisão do Thiago em
+    26/12: paga-se. Suíte que mede o cenário mais tudo que veio antes não serve
+    para decidir nada.
+
+    ⚠️ Falha de docker NÃO derruba a passada: se o container não morrer, o
+    cenário seguinte mede com sessão suja — ruim, mas conhecido, e o aviso sai
+    no terminal. Abortar seria pior, porque a passada é longa e já salva
+    relatório a cada cenário.
+    """
+    try:
+        ps = subprocess.run(
+            ["docker", "ps", "-q", "--filter", "name=%s" % PREFIXO_CONTAINER],
+            capture_output=True, text=True, timeout=30,
+        )
+        ids = [x for x in ps.stdout.split() if x]
+        if not ids:
+            return 0
+        subprocess.run(["docker", "rm", "-f", *ids],
+                       capture_output=True, text=True, timeout=60)
+        return len(ids)
+    except Exception as exc:
+        print("  (não consegui derrubar o container: %s)" % exc, flush=True)
+        return 0
+
+
 def isola_cenario():
-    """Apaga o estado de conversa do host antes do cenário.
+    """Apaga o estado de conversa do host E derruba o container.
 
     Sem isto a suíte não mede o cenário, mede o cenário mais o rastro de todos
-    os anteriores. Ver ESTADO_DO_HOST.
+    os anteriores. Ver ESTADO_DO_HOST e `derruba_container`.
     """
     apagados = []
+    n_cont = derruba_container()
+    if n_cont:
+        apagados.append("%d container(es)" % n_cont)
     for nome in ESTADO_DO_HOST:
         alvo = GRUPO_DIR / nome
         if alvo.exists():
