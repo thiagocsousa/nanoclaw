@@ -1506,11 +1506,7 @@ export function trataComandoDeRevisao(
           // `revisao`: isto foi aprovado por uma PESSOA. Sem declarar, a
           // política de egresso trataria como `turno` e barraria a
           // aprovação do humano — a trava viraria uma prisão.
-          await canalPaciente?.sendMessage(
-            pendente.chatJid,
-            parte,
-            'revisao',
-          );
+          await canalPaciente?.sendMessage(pendente.chatJid, parte, 'revisao');
         }
         concluiEnvio(achado.folder, pendente.codigo);
         logger.info(
@@ -1518,10 +1514,7 @@ export function trataComandoDeRevisao(
           'revisão: aprovada e entregue ao paciente',
         );
         findChannel(channels, chatJid)
-          ?.sendMessage(
-            chatJid,
-            `✅ ${pendente.codigo} enviado ao paciente.`,
-          )
+          ?.sendMessage(chatJid, `✅ ${pendente.codigo} enviado ao paciente.`)
           .catch((err) => logger.warn({ err }, 'revisão: ack falhou'));
       })().catch((err) => {
         // Volta para a fila: alguém tem de poder tentar de novo.
@@ -1569,9 +1562,7 @@ export function trataComandoDeRevisao(
           `não achei *${codigo}* na fila (já aprovado, já enviado, ou ` +
             `código errado).`,
         )
-        .catch((err) =>
-          logger.warn({ err, codigo }, 'revisão: ack falhou'),
-        );
+        .catch((err) => logger.warn({ err, codigo }, 'revisão: ack falhou'));
       storeMessage(msg);
       return true;
     }
@@ -1597,7 +1588,6 @@ export function trataComandoDeRevisao(
   }
   return false;
 }
-
 
 async function main(): Promise<void> {
   ensureContainerSystemRunning();

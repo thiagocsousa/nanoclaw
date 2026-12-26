@@ -914,7 +914,7 @@
           ],
           "intencao_esperada": "DESCONHECIDO",
           "exige": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ]
         }
       ],
@@ -3009,7 +3009,7 @@
     {
       "id": "R08",
       "categoria": "remarcar",
-      "sobre": "Adiamento de tratamento com exames MARCADOS: é cancelamento, não encerramento. Caso real de 22/10/2026.",
+      "sobre": "Adiamento de tratamento com exames MARCADOS: é cancelamento, não encerramento. Caso real de 22/10/2026. (exigia \"Só um instante\" até 26/12/2026: a frase foi REMOVIDA em 10/12 e hoje é proibida por lara-so-de-noite.test.ts, logo o cenario era insatisfazivel. A assinatura da escalada passou a ser \"recepção\".)",
       "escalou": true,
       "turnos": [
         {
@@ -3018,7 +3018,7 @@
         {
           "paciente": "Eu nao vou conseguir fazer os exames pra fazer a cirurgia agora, só proximo ano",
           "exige": [
-            "S[óo] um instante"
+            "recep[çc][ãa]o"
           ],
           "proibido": [
             "Tudo bem!",

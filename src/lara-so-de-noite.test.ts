@@ -1,3 +1,6 @@
+import fs from 'fs';
+import path from 'path';
+
 import { describe, expect, it } from 'vitest';
 
 import { inspecionaSaida } from './output-guard.js';
@@ -215,5 +218,42 @@ describe('a configuração chega mesmo ao código', () => {
       src.indexOf(']);', src.indexOf('readEnvFile([')),
     );
     expect(lista).toContain('FORA_DO_EXPEDIENTE_FOLDERS');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ⛔ E NENHUM CENÁRIO PODE EXIGIR A FRASE MORTA (26/12/2026).
+//
+// "Só um instante." foi removida de todos os textos em 10/12/2026 e este
+// arquivo já PROIBIA que ela voltasse. Mas dois cenários da suíte continuaram
+// EXIGINDO-a — R08 e I02 —, e por isso eram insatisfazíveis por construção:
+// para passar, a Lara teria de dizer o que outro teste proíbe.
+//
+// Eles reprovaram em toda passada desde então e eu li aquilo como defeito da
+// Lara. O `checar-gabarito.py` não pegou porque a assinatura dele deixou de
+// ser "instante" no mesmo dia em que a frase saiu — a checagem e o defeito
+// nasceram na mesma mudança e se cancelaram.
+//
+// Proibir num lado sem conferir o outro deixa o buraco no meio.
+// ---------------------------------------------------------------------------
+describe('a suíte não exige a frase proibida', () => {
+  it('nenhum cenário espera "Só um instante"', () => {
+    const suite = JSON.parse(
+      fs.readFileSync(path.resolve('tests/conversas-lara.json'), 'utf-8'),
+    ) as {
+      cenarios: {
+        id: string;
+        turnos: { esperado?: string[]; exige?: string[] }[];
+      }[];
+    };
+    const ruins: string[] = [];
+    for (const c of suite.cenarios) {
+      c.turnos.forEach((t, i) => {
+        for (const rx of [...(t.esperado ?? []), ...(t.exige ?? [])]) {
+          if (/instante/i.test(rx)) ruins.push(`${c.id} T${i + 1}: ${rx}`);
+        }
+      });
+    }
+    expect(ruins).toEqual([]);
   });
 });

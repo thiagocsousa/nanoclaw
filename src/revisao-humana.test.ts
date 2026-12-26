@@ -765,7 +765,9 @@ describe('o laço trata veredito sem enviar', () => {
     // O que este teste checa continua sendo o mesmo: depois de registrar o
     // veredito, o fluxo PARA. Se um dia alguém tirar o return, a resposta sai
     // ao paciente em modo observação — que é o incidente de 20/10/2026.
-    expect(bloco).toMatch(/registrado como \*errado\*[\s\S]{0,400}return true;/);
+    expect(bloco).toMatch(
+      /registrado como \*errado\*[\s\S]{0,400}return true;/,
+    );
     expect(bloco).toMatch(/modo observação[\s\S]{0,500}return true;/);
   });
 
