@@ -132,6 +132,22 @@ TIMEOUT_TURNO = 240
 # seguintes: a persona manda duas mensagens curtas de propósito.
 QUIETUDE = 10
 PASSO = 2
+# Códigos que este cenário já aprovou.
+#
+# ⛔ Sem isto `aprova_pendentes` reinjeta o mesmo `ok` a cada PASSO, porque o
+# único que tira o código da fila é o host terminando o `concluiEnvio` — e isso
+# leva mais de 2 s. Medido no log do host em 29/12/2026:
+#
+#     [21:08:13.361] revisão: aprovada e entregue ao paciente  codigo: 799K
+#     [21:08:14.346] revisão: `ok` sem pendência — respondido   codigo: 799K
+#
+# A segunda injeção chega depois da entrega, o host responde "não achei 799K na
+# fila", e essa linha entrava em `partes` como se fosse a Lara falando.
+#
+# ⚠️ Dedup por id de mensagem no HOST não resolveria: `injeta` cunha um id novo
+# a cada chamada, então as duas são mensagens distintas e legítimas. O "não
+# achei" é a resposta certa para um `ok` repetido — quem repetia era a suíte.
+JA_APROVADOS = set()
 # Pausa entre cenários. As respostas dela saem de verdade no WhatsApp, e uma
 # rajada de 150 mensagens no mesmo grupo em uma hora é o tipo de padrão que faz
 # o WhatsApp derrubar a sessão do Baileys. Devagar é requisito, não cortesia.
@@ -254,10 +270,18 @@ def ehCobranca(texto):
     # recente, passada, velho demais) e as duas novas escaparam daqui: a suíte
     # passou a contá-las como resposta da Lara e a acusar 7 falhas de
     # `travessao` que eram o recado do host sobre si mesmo.
+    #
+    # ⛔ A QUARTA VARIANTE entrou em 29/12/2026, e é o ack do próprio `ok`. O
+    # host responde "não achei *CODIGO* na fila" quando o código já foi
+    # entregue, e isso caía em `partes` como fala da Lara: contava como
+    # resposta, podia disparar um `proibido` e ainda encerrava a espera cedo
+    # por marcar `achou_em`. Mesma inversão das outras três — é o host falando
+    # de si mesmo, nunca o paciente recebendo algo.
     return (
         "esperando aprovação" in texto
         or "não de paciente" in texto
         or "Velho demais para enviar" in texto
+        or "na fila (já aprovado" in texto
     )
 
 
@@ -656,9 +680,12 @@ def aprova_pendentes(desde):
     codigos = [
         p["codigo"]
         for p in itens
-        if p.get("codigo") and int(p.get("quando") or 0) >= corte
+        if p.get("codigo")
+        and int(p.get("quando") or 0) >= corte
+        and p["codigo"] not in JA_APROVADOS
     ]
     for codigo in codigos:
+        JA_APROVADOS.add(codigo)
         injeta("ok %s" % codigo, chat=REVISAO_JID, sender=REVISAO_SENDER)
     return codigos
 
@@ -751,6 +778,7 @@ def isola_cenario():
     os anteriores. Ver ESTADO_DO_HOST e `derruba_container`.
     """
     apagados = []
+    JA_APROVADOS.clear()
     n_cont = derruba_container()
     if n_cont:
         apagados.append("%d container(es)" % n_cont)
@@ -777,6 +805,58 @@ def isola_cenario():
     except sqlite3.Error as exc:
         print("  (não consegui apagar as mensagens: %s)" % exc, flush=True)
     return apagados
+
+
+def espera_humano_desde():
+    """Desde quando esta conversa está travada esperando um humano, em ms.
+
+    ⛔ A SUÍTE NÃO MODELAVA A TRAVA até 29/12/2026, e isso custou duas falhas
+    duras falsas na passada daquele dia. No Y12 o turno 1 escalou (motivo
+    "pergunta sobre OCT, exame não listado em exames_preco"), o que grava
+    `escalouEm` em `slots_conversa.json`. Nos turnos 2 e 3 o classificador
+    acertou — o log do host registra `intencao: exames_preco, acao: responder,
+    confiança 0.85` — e o host RETEVE o texto:
+
+        [21:09:48] executor: conversa espera humano, texto retido
+            intencao: "exames_preco"  esperandoDesde: "2026-12-29T21:09:26.981Z"
+
+    Foram as únicas duas retenções da passada inteira, e eram exatamente os dois
+    "SEM RESPOSTA em 240s" do relatório. O container da Y12 viveu 536 s: estava
+    vivo nos dois silêncios. Não era encanamento e não era a Lara.
+
+    ⚠️ A consequência é mais larga que o Y12: depois que um turno escala COM
+    texto, nenhum turno seguinte do cenário pode responder, por construção. Um
+    cenário escrito com turno respondido depois de turno escalado é
+    insatisfazível, e a suíte vinha cobrando dele o impossível.
+
+    Ver `escalouComTextoEm` em `src/memoria-conversa.ts`. O arquivo é apagado
+    entre cenários por `ESTADO_DO_HOST`, então a trava nunca vaza de um para o
+    outro.
+    """
+    try:
+        with open(GRUPO_DIR / "slots_conversa.json", encoding="utf-8") as f:
+            return (json.load(f).get(CHAT) or {}).get("escalouEm")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def silencio_e_da_trava(travado, marco_ms):
+    """O silêncio deste turno vem da trava de escalonamento?
+
+    Função à parte para ser medida sem container: a condição tem dois modos de
+    errar e os dois são caros.
+
+    - Afrouxar demais vira desculpa geral. Se qualquer `escalouEm` desculpasse
+      qualquer silêncio, o SEM RESPOSTA — a falha dura mais comum desta suíte —
+      deixaria de ser detectável no exato cenário em que ela importa.
+    - Apertar demais é o estado anterior a 29/12/2026, que cobrou resposta de
+      turno que o host tinha retido de propósito.
+
+    A linha é o instante: só desculpa a trava que JÁ estava de pé quando este
+    turno foi injetado. Trava nascida depois pertence a este turno e não pode
+    inocentá-lo.
+    """
+    return travado is not None and travado <= marco_ms
 
 
 def roda_cenario(cen, globais):
@@ -815,8 +895,19 @@ def roda_cenario(cen, globais):
                 duras.append("RESPONDEU onde devia calar: %r"
                              % resposta.replace("\n", " / ")[:60])
         elif not partes:
-            duras.append("SEM RESPOSTA em %ds" % TIMEOUT_TURNO
-                         + (" (guarda bloqueou)" if bloqueios else ""))
+            # ⛔ Silêncio COM a trava de escalonamento ligada não é falha: é o
+            # host fazendo o que deve. Ver `espera_humano_desde`.
+            travado = espera_humano_desde()
+            if silencio_e_da_trava(travado, ms_do_iso(marco)):
+                avisos.append(
+                    "RETIDO pela trava de escalonamento (desde %s) — nada chega "
+                    "ao paciente enquanto a recepção não responde, então deste "
+                    "turno em diante o cenário NÃO mede conteúdo"
+                    % time.strftime("%H:%M:%S", time.gmtime(travado / 1000))
+                )
+            else:
+                duras.append("SEM RESPOSTA em %ds" % TIMEOUT_TURNO
+                             + (" (guarda bloqueou)" if bloqueios else ""))
         else:
             duras, avisos = checa(
                 resposta, turno, globais,
