@@ -10,7 +10,7 @@ echo "$(date)"
 echo "User: $(whoami) | Git: $(git --version)"
 echo ""
 
-echo "[2/8] npm ci..."
+echo "[2/10] npm ci..."
 npm ci --prefer-offline
 
 # O build é `tsc`, que vem de devDependencies. Em 04/10/2026 a VM estava sem
@@ -24,7 +24,7 @@ if [ ! -x node_modules/.bin/tsc ]; then
   exit 1
 fi
 
-echo "[3/8] build..."
+echo "[3/10] build..."
 npm run build
 
 # ⛔ O GERADOR DE DANFSE, que vive como container próprio e não como código
@@ -41,7 +41,7 @@ npm run build
 # ⚠️ Preso ao gateway do docker (172.17.0.1), não ao 0.0.0.0: alcançável pelos
 # containers do agente via `host.docker.internal` e RECUSADO de fora da VM.
 # Conferido nos dois sentidos em 10/12/2026.
-echo "[4/8] gerador de DANFSE..."
+echo "[4/10] gerador de DANFSE..."
 if ! docker image inspect danfse-go:latest >/dev/null 2>&1; then
   echo "  imagem ausente, construindo (~2 min)..."
   rm -rf /tmp/danfse-src
@@ -59,10 +59,36 @@ else
   echo "  já rodando"
 fi
 
-echo "[4/8] seed crons..."
+echo "[5/10] seed crons..."
 node scripts/seed-crons.mjs
 
-echo "[5/8] pm2 restart..."
+# ⛔ ROTAÇÃO DE LOG, e ela não existia até 29/12/2026. Naquele dia o
+# `nanoclaw-error.log` estava em **820 MB** e o `nanoclaw-out.log` em 124 MB,
+# numa partição de 20 GB com 3,9 GB livres — 945 MB de ruído do baileys ("failed
+# to decrypt message", "Buffer timeout reached") acumulados desde abril, sem
+# nada que apagasse.
+#
+# ⚠️ Disco cheio já deixou o bot SURDO uma vez. O formato da falha é o pior que
+# este sistema tem: sem log, sem erro, sem alerta — paciente escreve e não vira
+# turno. Um log sem rotação é uma bomba-relógio com data marcada.
+#
+# ⛔ E O PASSO [10/10c] NÃO COBRIA ISTO. A guarda de disco poda imagem do
+# docker e põe teto de 200M no journal; `disco-guarda.sh` não menciona pm2 nem
+# `.pm2/logs` em lugar nenhum. Ou seja: o maior consumidor isolado da partição
+# era exatamente o que nenhuma guarda olhava. Tudo que tem teto cresce até o
+# teto; o que não tem, cresce até o disco.
+#
+# `pm2 install` é idempotente: com o módulo presente ele não reinstala. Os `pm2
+# set` também, então isto pode rodar em todo deploy e numa VM nova o módulo
+# nasce configurado. 20 MB × 10 comprimidos é da ordem de dezenas de MB.
+echo "[6/10] rotação de log (idempotente)..."
+pm2 install pm2-logrotate > /dev/null 2>&1 || echo "  (pm2-logrotate não instalou — segue)"
+pm2 set pm2-logrotate:max_size 20M > /dev/null 2>&1 || true
+pm2 set pm2-logrotate:retain 10 > /dev/null 2>&1 || true
+pm2 set pm2-logrotate:compress true > /dev/null 2>&1 || true
+pm2 set pm2-logrotate:workerInterval 60 > /dev/null 2>&1 || true
+
+echo "[7/10] pm2 restart..."
 # Depois de um crash, um node zumbi pode segurar a 3001 e impedir o start. Mas o
 # nanoclaw gerenciado pelo pm2 TAMBÉM escuta nessa porta: em 04/10/2026 este bloco
 # matou o próprio app, o pm2 perdeu a referência ("Process 0 not found") e o deploy
@@ -92,7 +118,7 @@ pm2 startOrRestart ecosystem.config.cjs --update-env
 
 # O deploy não pode dizer "sucesso" sem o app no ar — foi exatamente o que
 # aconteceu em 04/10/2026. pm2 leva alguns segundos para estabilizar.
-echo "[6/8] verificando que subiu..."
+echo "[8/10] verificando que subiu..."
 VIVO=""
 for _ in 1 2 3 4 5 6 7 8 9 10; do
   sleep 2
@@ -115,7 +141,7 @@ if [ -z "$VIVO" ]; then
 fi
 echo "  nanoclaw online."
 
-echo "[7/8] limpeza docker (libera espaco ANTES do build da imagem)..."
+echo "[9/10] limpeza docker (libera espaco ANTES do build da imagem)..."
 # roda DEPOIS do build/restart: remove só o lixo, preservando o cache recente
 # (build rápido no próximo deploy). Imagens antigas (nanoclaw-agent já retaggeado
 # vira dangling) + cache de build com mais de 7 dias. Nunca falha o deploy.
@@ -138,12 +164,12 @@ pm2 show nanoclaw | grep -E "status|uptime|restart"
 # São duas coisas independentes: o app serve WhatsApp, a imagem serve o agente.
 # Falha numa não deve deixar a outra para trás. Agora o app sobe primeiro, e um
 # erro aqui ainda derruba o deploy (fica visível), mas com o app correto.
-echo "[8/8] container build..."
+echo "[10/10] container build..."
 bash container/build.sh
 
 # ⛔ PODA DEPOIS DO BUILD — e o "depois" é o conserto.
 #
-# A poda do passo [7/8] roda ANTES daqui, com `--filter until=168h`. Ou seja:
+# A poda do passo [9/10] roda ANTES daqui, com `--filter until=168h`. Ou seja:
 # ela limpa o lixo do deploy anterior e poupa, por idade, exatamente o cache
 # que o build abaixo acabou de criar. Em 11/11/2026 esse cache chegou a 9 GB,
 # o disco (20 G) bateu 100%, e o processo seguinte morreu no boot com ENOSPC.
@@ -151,7 +177,7 @@ bash container/build.sh
 #
 # Teto por TAMANHO, não por idade: o cache que encheu o disco tinha minutos de
 # vida. `--max-used-space` é o flag do Docker 29 (substituiu `--keep-storage`).
-echo "[8/8b] poda do cache recém-criado (teto 2GB)..."
+echo "[10/10b] poda do cache recém-criado (teto 2GB)..."
 docker builder prune -f --max-used-space 2GB 2>/dev/null || true
 docker system df 2>/dev/null | awk 'NR<=4' || true
 echo "disco: $(df -h / | awk 'NR==2{print $5" usado, "$4" livre"}')"
@@ -159,7 +185,7 @@ echo "disco: $(df -h / | awk 'NR==2{print $5" usado, "$4" livre"}')"
 # Guarda de disco independente do app + teto do journal. Idempotente: roda em
 # todo deploy e não duplica. Precisa de sudo sem senha; sem ele, avisa e segue
 # (o deploy não deve falhar por causa disto).
-echo "[8/8c] guarda de disco e teto do journal..."
+echo "[10/10c] guarda de disco e teto do journal..."
 if sudo -n true 2>/dev/null; then
   GUARDA=/usr/local/sbin/nanoclaw-disco-guarda
   sudo install -m 0750 scripts/disco-guarda.sh "$GUARDA"
