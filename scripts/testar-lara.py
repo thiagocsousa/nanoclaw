@@ -277,11 +277,39 @@ def ehCobranca(texto):
     # resposta, podia disparar um `proibido` e ainda encerrava a espera cedo
     # por marcar `achou_em`. Mesma inversão das outras três — é o host falando
     # de si mesmo, nunca o paciente recebendo algo.
+    #
+    # ⛔ A QUINTA é a PROPOSTA DA FILA, e foi o vício mais caro dos quatro —
+    # 4 das 11 falhas duras do relote de 29/12/2026 saíram dela. A proposta
+    # CITA a pergunta do paciente:
+    #
+    #     📝 *Resposta pronta* · *K3M9*
+    #     *Paciente:* me manda o endereco do tercio rezende
+    #     *1.* Tércio Rezende fica na Av. ...
+    #
+    # Como o grupo de revisão e o chat do teste são o MESMO JID aqui, isso
+    # entrava em `partes` e a suíte media a fala do paciente como se fosse a da
+    # Lara. Resultado: M04 reprovou por "me passa", K06 e Q03 por "me manda",
+    # Y01 por "20h" — todas palavras que o PACIENTE escreveu, nenhuma dita pela
+    # Lara.
+    #
+    # ⚠️ Nada se perde ao descartar: a proposta é seguida da entrega, e a
+    # entrega traz o mesmo texto sem a citação. `partes` passa a ser o que
+    # chega ao paciente, que é o que esta suíte deveria ter medido desde
+    # sempre.
+    #
+    # ⚠️ O cabeçalho de OBSERVAÇÃO ("👁️ Resposta que a Lara daria") fica de
+    # fora desta lista de propósito: em observação nada é entregue, então
+    # descartá-lo deixaria `partes` vazio e todo cenário viraria SEM RESPOSTA.
+    # Passada e observação já são mutuamente exclusivas por outros motivos —
+    # `aprova` recusa em observação —, e um descarte aqui esconderia isso atrás
+    # de uma falha de conteúdo.
     return (
         "esperando aprovação" in texto
         or "não de paciente" in texto
         or "Velho demais para enviar" in texto
         or "na fila (já aprovado" in texto
+        or "📝 *Resposta pronta*" in texto
+        or "enviado ao paciente." in texto
     )
 
 

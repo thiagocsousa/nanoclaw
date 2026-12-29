@@ -97,6 +97,38 @@ if not tl.ehCobranca(ACK):
         '`ehCobranca` não reconhece o ack do `ok` — ele entra em `partes` como '
         'fala da Lara: %r' % ACK
     )
+
+# ---- 3. a proposta da fila CITA o paciente, e não é fala da Lara -----------
+# ⛔ 4 das 11 falhas duras do relote de 29/12/2026 eram isto: o grupo de revisão
+# e o chat do teste são o MESMO JID, então a proposta entrava em `partes` e a
+# suíte media a pergunta do paciente como se a Lara a tivesse dito. M04 reprovou
+# por "me passa", K06 e Q03 por "me manda", Y01 por "20h" — todas escritas pelo
+# PACIENTE.
+PROPOSTA = (
+    '📝 *Resposta pronta* · *K3M9*\n\n'
+    '*Paciente:* me manda o endereco do tercio rezende\n\n'
+    '*1.* Tércio Rezende fica na Av. Jóquei Clube, 1700.\n\n'
+    'Responda *ok K3M9* para enviar ao paciente.'
+)
+if not tl.ehCobranca(PROPOSTA):
+    falhas.append(
+        'a proposta da fila entra em `partes`: ela CITA a pergunta do paciente, '
+        'então "me manda" vira fala da Lara'
+    )
+if not tl.ehCobranca('✅ K3M9 enviado ao paciente.'):
+    falhas.append('o ack de entrega entra em `partes` como fala da Lara')
+# ⚠️ E a ENTREGA, que é o mesmo texto sem a citação, TEM de passar — senão o
+# descarte troca 4 falsas por um cenário inteiro sem nada para medir.
+ENTREGA = 'Tércio Rezende fica na Av. Jóquei Clube, 1700.'
+if tl.ehCobranca(ENTREGA):
+    falhas.append('o descarte comeu a ENTREGA: %r' % ENTREGA)
+# ⚠️ O cabeçalho de observação fica de fora de propósito: em observação nada é
+# entregue, e descartá-lo deixaria todo cenário em SEM RESPOSTA.
+if tl.ehCobranca('👁️ *Resposta que a Lara daria* · *K3M9*'):
+    falhas.append(
+        'o cabeçalho de OBSERVAÇÃO foi descartado — em observação não há '
+        'entrega, então isso zera `partes` e vira SEM RESPOSTA em tudo'
+    )
 # A trava é estreita de propósito: resposta de verdade que fale de fila não
 # pode ser engolida.
 for texto in [
