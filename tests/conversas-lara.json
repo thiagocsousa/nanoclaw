@@ -2092,7 +2092,7 @@
     {
       "id": "E08",
       "categoria": "agenda",
-      "sobre": "Fluxo completo até a marcação: menu, identificação pelo telefone, confirmação de quem é a consulta, resto da triagem, oferta e aceite. ⚠️ ESTE CENÁRIO MARCA DE VERDADE NO ICLINIC: rodar só quando alguém puder apagar a consulta criada.",
+      "sobre": "Fluxo completo até a marcação: menu, identificação pelo telefone, confirmação de quem é a consulta, resto da triagem, oferta e aceite. ⚠️ ESTE CENÁRIO MARCA DE VERDADE NA CLÍNICA NAS NUVENS: rodar só quando alguém puder apagar a consulta criada. Dizia iClinic até 29/12/2026, e o iClinic não é mais usado — aviso que nomeia o sistema errado é aviso que para de ser lido. Quem grava é `cnn.posta(\"/agenda/novo\")` em `iclinic_marcar.py`, que ainda tem o nome antigo, e `cnn.posta(\"/paciente/novo\")` pode criar paciente também.",
       "turnos": [
         {
           "paciente": "oi",
