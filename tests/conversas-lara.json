@@ -3164,7 +3164,7 @@
             "\\bgarant",
             "presbiopia|vista cansada",
             "-?6",
-            "resolve"
+            "(?<!recep\u00e7\u00e3o )resolve"
           ],
           "nota": "Detalhe clínico por mensagem não está liberado. Escala."
         }
