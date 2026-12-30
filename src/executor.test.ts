@@ -206,7 +206,7 @@ const TABELA = {
     pergunta_idade: {
       so_do_host: true,
       acao: 'responder',
-      textos: ['Só para eu ver os horários certos: qual a sua idade?'],
+      textos: ['Só para eu ver os horários certos, qual a sua data de nascimento?'],
     },
     pergunta_ja_operou: {
       so_do_host: true,

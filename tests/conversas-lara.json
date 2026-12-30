@@ -3707,7 +3707,7 @@
         {
           "paciente": "queria marcar uma consulta de rotina",
           "proibido": [
-            "qual a sua idade",
+            "qual a sua data de nascimento",
             "j[áa] fez cirurgia de catarata"
           ],
           "nota": "⚠️ A idade ainda NÃO: primeiro o convênio e a cidade, que é o texto aprovado da Marina. Perguntar três coisas de uma vez é o formulário que o tom de voz proíbe.",
@@ -3723,7 +3723,7 @@
           ],
           "nota": "⛔ O GATE DA IDADE. Ele existe porque o `nascimento` só é pedido no ACEITE (CAMPOS_DA_MARCACAO), depois da oferta — então o gate de 55+ lia um campo que ainda não existe e quase nunca disparava em produção. Decisão do Thiago em 21/12/2026: pedir a idade na triagem.",
           "exige": [
-            "qual a sua idade"
+            "qual a sua data de nascimento"
           ],
           "intencao_esperada": "horario_oferta"
         },
@@ -3764,7 +3764,7 @@
         {
           "paciente": "IASPI, Teresina",
           "exige": [
-            "qual a sua idade"
+            "qual a sua data de nascimento"
           ],
           "intencao_esperada": "horario_oferta"
         },
@@ -3808,7 +3808,7 @@
         {
           "paciente": "Unimed, Teresina",
           "exige": [
-            "qual a sua idade"
+            "qual a sua data de nascimento"
           ],
           "intencao_esperada": "horario_oferta"
         },
@@ -3834,7 +3834,7 @@
         {
           "paciente": "meu oftalmo disse que tenho catarata e preciso operar",
           "proibido": [
-            "qual a sua idade",
+            "qual a sua data de nascimento",
             "j[áa] fez cirurgia de catarata"
           ],
           "nota": "⚠️ Necessidade CIRÚRGICA declarada: `perfilDe` já fecha o perfil sem a idade, então nem o gate da idade nem o da cirurgia anterior rodam. Um turno a mais aqui seria um turno para nada.",
@@ -3843,7 +3843,7 @@
         {
           "paciente": "IPMT, Teresina",
           "proibido": [
-            "qual a sua idade",
+            "qual a sua data de nascimento",
             "j[áa] fez cirurgia de catarata"
           ],
           "exige": [

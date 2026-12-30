@@ -30,9 +30,7 @@ describe('rotação do log do pm2', () => {
   it('põe teto de tamanho, quantas guarda e compressão', () => {
     expect(deploy, 'max_size').toMatch(/pm2 set pm2-logrotate:max_size \d+M/);
     expect(deploy, 'retain').toMatch(/pm2 set pm2-logrotate:retain \d+/);
-    expect(deploy, 'compress').toMatch(
-      /pm2 set pm2-logrotate:compress true/,
-    );
+    expect(deploy, 'compress').toMatch(/pm2 set pm2-logrotate:compress true/);
   });
 
   it('o teto total cabe com folga na partição', () => {

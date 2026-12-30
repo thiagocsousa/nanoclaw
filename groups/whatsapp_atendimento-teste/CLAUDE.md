@@ -78,8 +78,16 @@ código, sem explicação antes ou depois:
 > A hora pedida só é atendida no **particular** (regra do Thiago, 19/10/2026).
 > No convênio os horários seguem a agenda, e o host responde explicando, em vez
 > de ignorar e oferecer o mesmo horário de novo.
-| `idade` | só se ele disse um número de idade | "8" |
+| `idade` | só se ele disse um número de ANOS, e não a data | "8" |
 | `necessidade` | o que ele veio buscar | "cirurgia refrativa", "catarata", "rotina", "retorno", "exame" |
+
+> ⚠️ A pergunta do host é a **data de nascimento** (`pergunta_idade`), então a
+> resposta normal cai em `nascimento`. O `idade` existe para quem responde
+> "58" ou "tenho 8 anos" — o host lê os dois, e a idade dita vence a data
+> (ver `idadeDe`, em `src/idade.ts`). **Não converta** data em anos: mande a
+> data como ela veio, que quem calcula é o host, com a data LOCAL de
+> Teresina. Converter aqui erra a borda do aniversário, e a borda 54→55 é a
+> que põe paciente numa janela de plano a que ele não tem direito.
 
 ⛔ **Nunca preencha `dia`, `data`, `hora` nem valor.** Esses vêm da agenda e da
 tabela de preços, não de você.
